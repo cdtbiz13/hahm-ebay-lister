@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import type { Photo } from "@/lib/types";
+import { PhotoViewer } from "./PhotoViewer";
 
 /**
  * Photo order on a finished listing card, before it's scheduled/posted.
  * The order shown is exactly what eBay gets; the first photo is the cover
  * (search thumbnail). Drag to reorder, or use ◀ ▶ / "Make cover".
+ * Tap a photo to open it full screen (zoom to read tags).
  */
 export function CardPhotoOrder({
   photoIds,
@@ -19,6 +21,7 @@ export function CardPhotoOrder({
 }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
+  const [viewIndex, setViewIndex] = useState<number | null>(null);
   const reset = () => {
     setDragIndex(null);
     setOverIndex(null);
@@ -55,7 +58,12 @@ export function CardPhotoOrder({
             >
               <div className="card-photo-img">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.previewUrl} alt={`Photo ${i + 1}`} />
+                <img
+                  src={p.previewUrl}
+                  alt={`Photo ${i + 1}`}
+                  className="zoomable"
+                  onClick={() => setViewIndex(i)}
+                />
                 {i === 0 ? (
                   <span className="thumb-cover-badge">Cover</span>
                 ) : (
@@ -84,6 +92,16 @@ export function CardPhotoOrder({
           );
         })}
       </div>
+      {viewIndex !== null && (
+        <PhotoViewer
+          photos={photoIds
+            .map((id) => photoById(id))
+            .filter((x): x is Photo => Boolean(x))
+            .map((x) => ({ src: x.previewUrl }))}
+          startIndex={viewIndex}
+          onClose={() => setViewIndex(null)}
+        />
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { ListingsView } from "./ListingsView";
 import { defaultScheduleAt } from "./ListingCard";
 import { AwaitingList } from "./AwaitingList";
 import { AppNav } from "./AppNav";
+import { PhotoViewer, type ViewerPhoto } from "./PhotoViewer";
 import type { AwaitingItem } from "@/lib/intake-client";
 import type {
   AnalyzeResponse,
@@ -163,6 +164,8 @@ export default function Home() {
   >(() => Array.from({ length: ITEM_SLOTS }, () => ({ label: "", photoIds: [] })));
   // Which item box is choosing its intake item (null = picker closed).
   const [pickerSlot, setPickerSlot] = useState<number | null>(null);
+  // Full-screen photo viewer (tap a photo to read its tag up close).
+  const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; index: number } | null>(null);
 
   const attachIntake = (slot: number, item: AwaitingItem | undefined) => {
     setSlots((prev) =>
@@ -834,7 +837,17 @@ export default function Home() {
                     <div className="intake-chip">
                       {sl.intake.thumb && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={sl.intake.thumb} alt="" />
+                        <img
+                          src={sl.intake.thumb}
+                          alt=""
+                          className="zoomable"
+                          onClick={() =>
+                            setViewer({
+                              photos: [{ src: sl.intake!.thumb!, label: `${sl.intake!.tempId} · intake photo` }],
+                              index: 0,
+                            })
+                          }
+                        />
                       )}
                       <div>
                         <strong>{sl.intake.tempId}</strong> · {sl.intake.idLine}
@@ -860,7 +873,20 @@ export default function Home() {
                         return (
                           <div className="thumb" key={id}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={p.previewUrl} alt="" />
+                            <img
+                              src={p.previewUrl}
+                              alt=""
+                              className="zoomable"
+                              onClick={() =>
+                                setViewer({
+                                  photos: sl.photoIds
+                                    .map((pid) => photoMap.get(pid))
+                                    .filter((x): x is Photo => Boolean(x))
+                                    .map((x) => ({ src: x.previewUrl, label: `Item ${i + 1}` })),
+                                  index: n,
+                                })
+                              }
+                            />
                             {n === 0 && <span className="cover-tag">COVER</span>}
                             <button type="button" aria-label="Remove photo" onClick={() => removePhoto(id)}>
                               ✕
@@ -904,6 +930,10 @@ export default function Home() {
                 </div>
               ))}
             </div>
+
+            {viewer && (
+              <PhotoViewer photos={viewer.photos} startIndex={viewer.index} onClose={() => setViewer(null)} />
+            )}
 
             {pickerSlot !== null && (
               <div className="picker-backdrop" role="dialog" aria-modal="true" onClick={() => setPickerSlot(null)}>
@@ -998,7 +1028,17 @@ export default function Home() {
                 {bulkPhotos.map((p) => (
                   <div className="thumb" key={p.id}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.previewUrl} alt="" />
+                    <img
+                      src={p.previewUrl}
+                      alt=""
+                      className="zoomable"
+                      onClick={() =>
+                        setViewer({
+                          photos: bulkPhotos.map((x) => ({ src: x.previewUrl })),
+                          index: bulkPhotos.findIndex((x) => x.id === p.id),
+                        })
+                      }
+                    />
                     <button
                       type="button"
                       aria-label="Remove photo"
