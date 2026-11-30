@@ -1678,3 +1678,112 @@ textarea {
   opacity: 0.3;
   cursor: default;
 }
+
+/* ── Full-screen photo viewer (tap a photo to read tags up close) ── */
+.zoomable {
+  cursor: zoom-in;
+}
+
+.pv-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100; /* above the intake picker (50) */
+  background: oklch(12% 0.01 60 / 0.94);
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+}
+
+.pv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  padding-top: max(0.6rem, env(safe-area-inset-top));
+}
+
+.pv-count {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pv-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pv-tools button,
+.pv-nav {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.pv-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pv-zoom {
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.pv-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.5rem 0.75rem;
+  touch-action: pan-y;
+}
+
+.pv-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pv-stage.zoomed {
+  overflow: auto;
+  display: block; /* lets the big image scroll from its top-left */
+  touch-action: pan-x pan-y;
+}
+
+.pv-stage.zoomed img {
+  display: block;
+  height: auto;
+  cursor: zoom-out;
+}
+
+.pv-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+}
+
+.pv-prev {
+  left: 0.5rem;
+}
+
+.pv-next {
+  right: 0.5rem;
+}

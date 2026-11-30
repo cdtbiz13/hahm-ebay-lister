@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiPost } from "@/lib/api-client";
 import { floorFor, soldCompsUrl, terapeakUrl, type AwaitingItem } from "@/lib/intake-client";
+import { PhotoViewer } from "./PhotoViewer";
 
 const REASONS = ["Donated", "Damaged", "Kept"] as const;
 
@@ -29,6 +30,7 @@ export function AwaitingList({
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<AwaitingItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,7 +101,7 @@ export function AwaitingList({
             <div className="intake-thumb">
               {it.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={it.thumb} alt="" />
+                <img src={it.thumb} alt="" className="zoomable" onClick={() => setViewing(it)} />
               ) : (
                 <span>📦</span>
               )}
@@ -150,6 +152,13 @@ export function AwaitingList({
           </div>
         ))}
       </div>
+
+      {viewing?.thumb && (
+        <PhotoViewer
+          photos={[{ src: viewing.thumb, label: `${viewing.tempId} · ${viewing.idLine}` }]}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </section>
   );
 }
