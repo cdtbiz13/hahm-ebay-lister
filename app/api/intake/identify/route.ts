@@ -8,7 +8,7 @@ import { IDENTIFY_PROMPT, type IdentifyResult } from "@/lib/intake-prompt";
 export const maxDuration = 60;
 
 // A quick ID, not a full listing — the faster model is plenty.
-const DEFAULT_MODEL = "claude-sonnet-4-5-20250929";
+const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 const clean = (s: unknown, max = 120) =>
   String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
