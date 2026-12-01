@@ -13,6 +13,7 @@ import { defaultScheduleAt } from "./ListingCard";
 import { AwaitingList } from "./AwaitingList";
 import { AppNav } from "./AppNav";
 import { PhotoViewer, type ViewerPhoto } from "./PhotoViewer";
+import { fixSizeWord } from "@/lib/listing-checks";
 import type { AwaitingItem } from "@/lib/intake-client";
 import type {
   AnalyzeResponse,
@@ -237,6 +238,7 @@ export default function Home() {
         intakeTempId: sl.intake?.tempId,
         intakeCost: sl.intake?.cost,
         intakeHint: sl.intake?.idLine,
+        intakeSize: sl.intake?.size,
       }));
     if (next.length === 0) return;
     groupsRef.current = next;
@@ -503,6 +505,8 @@ export default function Home() {
                   status: "done",
                   listing: {
                     ...data.listing!,
+                    // Rule Set A: "Sz", not "Size".
+                    title: fixSizeWord(data.listing!.title ?? ""),
                     custom_label: data.listing!.custom_label || g.presetLabel || undefined,
                     // Cost from intake turns on the minimum-price warning.
                     cost:
@@ -536,6 +540,56 @@ export default function Home() {
     setStep("listings");
     await runPool(usable, WRITE_CONCURRENCY, writeGroup);
   };
+
+  // Unlisted intake items, for suggesting matches on the listing cards.
+  const [intakeItems, setIntakeItems] = useState<AwaitingItem[]>([]);
+  const [intakeLoading, setIntakeLoading] = useState(false);
+  const loadIntakeItems = useCallback(async () => {
+    setIntakeLoading(true);
+    try {
+      const res = await apiPost("/api/intake/list", {});
+      const d = (await readJson(res)) as { ok?: boolean; items?: AwaitingItem[] };
+      if (d.ok && Array.isArray(d.items)) setIntakeItems(d.items);
+    } catch {
+      /* suggestions are a nice-to-have */
+    } finally {
+      setIntakeLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (step === "listings") void loadIntakeItems();
+  }, [step, loadIntakeItems]);
+
+  // Link (or unlink) an intake item from a listing card. Carries its cost in,
+  // and fills the SKU box with the temp ID only if the box is empty or still
+  // holds the previous temp ID (a typed sticker SKU is never overwritten).
+  const linkIntakeToGroup = (groupId: string, item: AwaitingItem | null) =>
+    setGroups((prev) =>
+      prev.map((g) => {
+        if (g.id !== groupId) return g;
+        const oldTemp = g.intakeTempId;
+        const next: ItemGroup = {
+          ...g,
+          intakeTempId: item?.tempId,
+          intakeCost: item?.cost,
+          intakeHint: item?.idLine,
+          intakeSize: item?.size,
+        };
+        if (g.listing) {
+          const label = (g.listing.custom_label ?? "").trim();
+          const labelWasTemp = !label || (!!oldTemp && label === oldTemp);
+          const costWasIntake =
+            g.listing.cost === undefined || g.listing.cost === "" ||
+            (g.intakeCost !== undefined && Number(g.listing.cost) === g.intakeCost);
+          next.listing = {
+            ...g.listing,
+            custom_label: labelWasTemp ? item?.tempId ?? "" : g.listing.custom_label,
+            cost: costWasIntake ? (item && item.cost > 0 ? item.cost : "") : g.listing.cost,
+          };
+        }
+        return next;
+      })
+    );
 
   const editListing = (groupId: string, patch: Partial<ListingResult>) =>
     setGroups((prev) =>
@@ -1128,6 +1182,10 @@ export default function Home() {
           onPublishAndPromote={publishAndPromoteGroup}
           onSchedule={scheduleGroup}
           onReorderPhoto={reorderPhoto}
+          intakeItems={intakeItems}
+          intakeLoading={intakeLoading}
+          onRefreshIntake={() => void loadIntakeItems()}
+          onLinkIntake={linkIntakeToGroup}
           onBack={() => setStep("review")}
         />
       )}

@@ -37,6 +37,20 @@ async function readJson(res: Response): Promise<any> {
   }
 }
 
+// Same items → same batch ID (survives a reload), so a retried save after a
+// lost answer gets back the temp IDs it already made instead of new rows.
+async function batchIdFor(keys: string[]): Promise<string> {
+  const text = keys.join(",");
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf).slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    let h = 0;
+    for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+    return `h${(h >>> 0).toString(16)}-${keys.length}`;
+  }
+}
+
 const money = (n: number) => (Number.isFinite(n) ? `$${n.toFixed(2)}` : "—");
 
 export default function IntakePage() {
@@ -165,7 +179,9 @@ export default function IntakePage() {
     setSaving(true);
     setNotice(null);
     try {
+      const batchId = await batchIdFor(drafts.map((d) => d.key));
       const res = await apiPost("/api/intake/save", {
+        batchId,
         items: drafts.map((d) => ({
           idLine: d.idLine.trim(),
           size: d.size.trim(),
@@ -179,11 +195,12 @@ export default function IntakePage() {
       const data = await readJson(res);
       if (!data.ok) throw new Error(data.error || "Couldn't save to the tracker.");
       const ids: string[] = data.tempIds;
+      const range = `${ids[0]}${ids.length > 1 ? ` – ${ids[ids.length - 1]}` : ""}`;
       setNotice({
         ok: true,
-        msg: `Saved ${ids.length} item${ids.length === 1 ? "" : "s"} to the tracker: ${ids[0]}${
-          ids.length > 1 ? ` – ${ids[ids.length - 1]}` : ""
-        }`,
+        msg: data.alreadySaved
+          ? `Already saved earlier (no duplicates made): ${range}`
+          : `Saved ${ids.length} item${ids.length === 1 ? "" : "s"} to the tracker: ${range}`,
       });
       setDrafts([]);
       setAwaitingKey((k) => k + 1);

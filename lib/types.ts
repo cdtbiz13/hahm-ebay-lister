@@ -134,4 +134,5 @@ export interface ItemGroup {
   intakeTempId?: string;
   intakeCost?: number;
   intakeHint?: string;
+  intakeSize?: string;
 }
