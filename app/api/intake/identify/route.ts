@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getClient, parseModelJson, anthropicAuthError } from "@/lib/anthropic";
+import { getClient, parseModelReply, anthropicAuthError } from "@/lib/anthropic";
 import { guardApiRequest, safeErrorResponse } from "@/lib/api-guard";
 import { toImageBlock, type WireImage } from "@/lib/images";
 import { resolveModel } from "@/lib/models";
@@ -42,11 +42,10 @@ export async function POST(req: NextRequest) {
       : [block, { type: "text" as const, text: IDENTIFY_PROMPT }];
     const resp = await getClient().messages.create({
       model: resolveModel(body.model, DEFAULT_MODEL),
-      max_tokens: 400,
+      max_tokens: 1500,
       messages: [{ role: "user", content }],
     });
-    const textBlock = resp.content.find((b) => b.type === "text");
-    const raw = parseModelJson<IdentifyResult>(textBlock && textBlock.type === "text" ? textBlock.text : "");
+    const raw = parseModelReply<IdentifyResult>(resp, "intake/identify");
     const result: IdentifyResult = {
       id_line: clean(raw.id_line, 80),
       brand: clean(raw.brand, 60),

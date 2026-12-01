@@ -15,6 +15,38 @@ export function getClient(): Anthropic {
   return client;
 }
 
+/**
+ * All text the model sent, joined. Newer models may split a reply into several
+ * text blocks (e.g. a lead-in sentence, then the JSON), so never read only the
+ * first one.
+ */
+export function responseText(resp: Anthropic.Message): string {
+  return resp.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("\n")
+    .trim();
+}
+
+/**
+ * Parse the JSON in a model reply. On failure, log why (cut off at the token
+ * limit? what did it actually say?) so a bad reply can be diagnosed from the
+ * Vercel logs instead of guessed at.
+ */
+export function parseModelReply<T = unknown>(resp: Anthropic.Message, label: string): T {
+  const text = responseText(resp);
+  try {
+    return parseModelJson<T>(text);
+  } catch (e) {
+    console.error(
+      `[${label}] unparseable reply · stop_reason=${resp.stop_reason} · blocks=${resp.content
+        .map((b) => b.type)
+        .join(",")} · out_tokens=${resp.usage?.output_tokens} · text=${JSON.stringify(text.slice(0, 400))}`
+    );
+    throw e;
+  }
+}
+
 // Mirrors _load_model_json() in the Python script: strip code fences, then fall
 // back to grabbing the outermost {...} block.
 export function parseModelJson<T = unknown>(raw: string): T {

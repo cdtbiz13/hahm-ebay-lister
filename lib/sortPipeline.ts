@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { anthropicAuthError, parseModelJson } from "@/lib/anthropic";
+import { anthropicAuthError, parseModelReply } from "@/lib/anthropic";
 import {
   buildSortPrompt,
   buildVerifyGroupPrompt,
@@ -41,10 +41,6 @@ export class SortUnavailableError extends Error {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function firstText(resp: Anthropic.Message): string {
-  const block = resp.content.find((b) => b.type === "text");
-  return block && block.type === "text" ? block.text.trim() : "";
-}
 
 // Run an async fn over items with a fixed concurrency cap, preserving order.
 async function mapLimit<T, R>(
@@ -76,10 +72,11 @@ async function claudeJson<T>(
     try {
       const resp = await client.messages.create({
         model,
-        max_tokens: maxTokens,
+        // Room to spare: newer models can be wordier than the old limits allowed.
+        max_tokens: Math.max(maxTokens * 3, 1024),
         messages: [{ role: "user", content }],
       });
-      return parseModelJson<T>(firstText(resp));
+      return parseModelReply<T>(resp, `sort ${label}`);
     } catch (e) {
       const status =
         e && typeof e === "object" && "status" in e
