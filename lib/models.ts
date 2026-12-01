@@ -17,7 +17,8 @@ export function isAllowedModel(model: unknown): model is string {
     typeof model === "string" &&
     model.length > 0 &&
     model.length <= MAX_MODEL_ID_LEN &&
-    ALLOWED_MODEL_PATTERN.test(model)
+    ALLOWED_MODEL_PATTERN.test(model) &&
+    !isRetiredModel(model)
   );
 }
 
@@ -28,7 +29,7 @@ export function isAllowedModel(model: unknown): model is string {
  */
 export function resolveModel(requested: unknown, fallback: string): string {
   const m = typeof requested === "string" ? requested.trim() : "";
-  return isAllowedModel(m) && !isRetiredModel(m) ? m : fallback;
+  return isAllowedModel(m) ? m : fallback;
 }
 
 // Models Anthropic has retired (calls return 404). A browser may still have one
