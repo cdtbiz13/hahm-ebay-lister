@@ -1865,3 +1865,23 @@ textarea {
   gap: 0.3rem;
   margin-bottom: 0.6rem;
 }
+
+/* Source screen: gallery picker under the camera box */
+.source-photo-col {
+  flex: 0 0 120px;
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.source-gallery {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.4rem 0.3rem;
+  font-size: 0.8rem;
+  text-align: center;
+  cursor: pointer;
+}
