@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiPost } from "@/lib/api-client";
-import { makeIntakeThumb, resizeImage } from "@/lib/resize";
+import { makeIntakeThumb, makeTagPhoto, resizeImage } from "@/lib/resize";
+import { loadDraftPhotos, pruneDraftPhotos, saveDraftPhotos } from "@/lib/photo-store";
+import { PhotoViewer, type ViewerPhoto } from "../PhotoViewer";
 import {
   TAX_SOURCES,
   costWithTax,
@@ -53,6 +55,57 @@ async function batchIdFor(keys: string[]): Promise<string> {
 
 const money = (n: number) => (Number.isFinite(n) ? `$${n.toFixed(2)}` : "—");
 
+type Slot = "full" | "tag" | "extra";
+const SLOT_LABEL: Record<Slot, string> = { full: "Full", tag: "Tag", extra: "Extra" };
+
+/** One photo slot on an intake card: the photo (tap to zoom) + camera / gallery. */
+function PhotoSlot({
+  slot,
+  src,
+  onFile,
+  onView,
+  onRemove,
+}: {
+  slot: Slot;
+  src?: string;
+  onFile: (file: File) => void;
+  onView: () => void;
+  onRemove?: () => void;
+}) {
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) onFile(f);
+    e.target.value = "";
+  };
+  return (
+    <div className={`photo-slot${src ? " filled" : ""}`}>
+      <div className="photo-slot-box">
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" className="zoomable" onClick={onView} />
+        ) : (
+          <span>{SLOT_LABEL[slot]}</span>
+        )}
+        {src && onRemove && (
+          <button type="button" className="photo-slot-x" aria-label={`Remove ${SLOT_LABEL[slot]} photo`} onClick={onRemove}>
+            ✕
+          </button>
+        )}
+      </div>
+      <div className="photo-slot-btns">
+        <label aria-label={`${SLOT_LABEL[slot]}: take photo`}>
+          📷
+          <input type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+        </label>
+        <label aria-label={`${SLOT_LABEL[slot]}: choose from gallery`}>
+          🖼️
+          <input type="file" accept="image/*" hidden onChange={pick} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export default function IntakePage() {
   const [date, setDate] = useState("");
   const [sourceId, setSourceId] = useState("terre-haute");
@@ -62,8 +115,11 @@ export default function IntakePage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; msg: string } | null>(null);
   const [awaitingKey, setAwaitingKey] = useState(0);
+  const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; index: number } | null>(null);
   const loaded = useRef(false);
-  const queue = useRef<{ key: string; file: File }[]>([]);
+  const queue = useRef<
+    { key: string; file?: File; fullUrl?: string; tagFile?: File; tagUrl?: string; reread?: boolean }[]
+  >([]);
   const running = useRef(0);
 
   // Restore an unsaved batch + the last tax source on this device.
@@ -72,8 +128,14 @@ export default function IntakePage() {
     const s = loadSettings();
     setSourceId(s.sourceId);
     setTaxIncluded(s.taxIncluded);
-    setDrafts(loadBatch());
+    const batch = loadBatch();
+    setDrafts(batch);
     loaded.current = true;
+    // Tag/extra photos are kept in IndexedDB — merge them back in.
+    void loadDraftPhotos(batch.map((d) => d.key)).then((saved) => {
+      if (Object.keys(saved).length === 0) return;
+      setDrafts((prev) => prev.map((d) => (saved[d.key] ? { ...d, ...saved[d.key] } : d)));
+    });
   }, []);
   useEffect(() => {
     if (loaded.current) storeBatch(drafts);
@@ -98,22 +160,48 @@ export default function IntakePage() {
       running.current++;
       (async () => {
         try {
-          const img = await resizeImage(job.file);
-          const res = await apiPost("/api/intake/identify", {
-            image: { mediaType: img.mediaType, data: img.data },
-          });
+          // A job may carry a tag photo; then brand/size come from the tag. A
+          // re-read after adding a photo never overwrites an ID line typed by hand.
+          const image = job.file
+            ? { mediaType: "image/jpeg", data: (await resizeImage(job.file)).data }
+            : { mediaType: "image/jpeg", data: job.fullUrl ?? "" };
+          const tagImage = job.tagFile
+            ? { mediaType: "image/jpeg", data: (await resizeImage(job.tagFile)).data }
+            : job.tagUrl
+              ? { mediaType: "image/jpeg", data: job.tagUrl }
+              : undefined;
+          const res = await apiPost("/api/intake/identify", { image, tagImage });
           const data = await readJson(res);
           if (!data.ok) throw new Error(data.error || "Couldn't read that photo.");
           const r = data.result;
-          patch(job.key, {
-            status: "ready",
-            idLine: r.id_line,
-            size: r.size || "",
-            soldSearch: r.sold_search || "",
-            terapeakSearch: r.terapeak_search || "",
-          });
+          setDrafts((prev) =>
+            prev.map((d) => {
+              if (d.key !== job.key) return d;
+              if (job.reread && d.idEdited) {
+                return { ...d, status: "ready", size: d.size || r.size || "" };
+              }
+              return {
+                ...d,
+                status: "ready",
+                error: undefined,
+                idLine: r.id_line,
+                size: r.size || "",
+                soldSearch: r.sold_search || "",
+                terapeakSearch: r.terapeak_search || "",
+              };
+            })
+          );
         } catch (e) {
-          patch(job.key, { status: "error", error: (e as Error).message });
+          const msg = (e as Error).message;
+          setDrafts((prev) =>
+            prev.map((d) =>
+              d.key !== job.key
+                ? d
+                : job.reread && d.idLine
+                  ? { ...d, status: "ready" }
+                  : { ...d, status: "error", error: msg }
+            )
+          );
         } finally {
           running.current--;
           pump();
@@ -146,6 +234,48 @@ export default function IntakePage() {
       queue.current.push({ key, file });
       pump();
     }
+  };
+
+  // ── Full / Tag / Extra photo slots on a card ──────────────
+  const setSlotPhoto = async (d: IntakeDraft, slot: Slot, file: File) => {
+    setNotice(null);
+    try {
+      if (slot === "full") {
+        const thumb = await makeIntakeThumb(file).catch(() => "");
+        patch(d.key, { thumb, status: "reading" });
+        queue.current.push({ key: d.key, file, tagUrl: d.tag, reread: true });
+      } else if (slot === "tag") {
+        const tag = await makeTagPhoto(file);
+        if (!tag) throw new Error("Couldn't shrink that tag photo enough to save it.");
+        patch(d.key, { tag, status: "reading" });
+        void saveDraftPhotos(d.key, { tag, extra: d.extra });
+        // Re-read with the tag (full-quality copy for the read).
+        queue.current.push({ key: d.key, fullUrl: d.thumb, tagFile: file, reread: true });
+      } else {
+        const extra = await makeIntakeThumb(file);
+        if (!extra) throw new Error("Couldn't shrink that photo enough to save it.");
+        patch(d.key, { extra });
+        void saveDraftPhotos(d.key, { tag: d.tag, extra });
+        return;
+      }
+      pump();
+    } catch (e) {
+      setNotice({ ok: false, msg: (e as Error).message });
+    }
+  };
+
+  const removeSlotPhoto = (d: IntakeDraft, slot: "tag" | "extra") => {
+    const next = { tag: slot === "tag" ? undefined : d.tag, extra: slot === "extra" ? undefined : d.extra };
+    patch(d.key, next);
+    void saveDraftPhotos(d.key, next);
+  };
+
+  const viewDraft = (d: IntakeDraft, slot: Slot) => {
+    const photos: (ViewerPhoto & { slot: Slot })[] = [];
+    if (d.thumb) photos.push({ slot: "full", src: d.thumb, label: "Full" });
+    if (d.tag) photos.push({ slot: "tag", src: d.tag, label: "Tag" });
+    if (d.extra) photos.push({ slot: "extra", src: d.extra, label: "Extra" });
+    setViewer({ photos, index: Math.max(0, photos.findIndex((p) => p.slot === slot)) });
   };
 
   // ── Bundles ─────────────────────────────────────────────
@@ -196,13 +326,29 @@ export default function IntakePage() {
       if (!data.ok) throw new Error(data.error || "Couldn't save to the tracker.");
       const ids: string[] = data.tempIds;
       const range = `${ids[0]}${ids.length > 1 ? ` – ${ids[ids.length - 1]}` : ""}`;
+      // Tag/extra photos go up one item at a time (keeps each request small).
+      let photoFails = 0;
+      for (let i = 0; i < drafts.length && i < ids.length; i++) {
+        const d = drafts[i];
+        if (!d.tag && !d.extra) continue;
+        try {
+          const pr = await apiPost("/api/intake/photos", { action: "save", tempId: ids[i], tag: d.tag, extra: d.extra });
+          const pd = await readJson(pr);
+          if (!pd.ok) photoFails++;
+        } catch {
+          photoFails++;
+        }
+      }
       setNotice({
-        ok: true,
-        msg: data.alreadySaved
-          ? `Already saved earlier (no duplicates made): ${range}`
-          : `Saved ${ids.length} item${ids.length === 1 ? "" : "s"} to the tracker: ${range}`,
+        ok: photoFails === 0,
+        msg:
+          (data.alreadySaved
+            ? `Already saved earlier (no duplicates made): ${range}`
+            : `Saved ${ids.length} item${ids.length === 1 ? "" : "s"} to the tracker: ${range}`) +
+          (photoFails ? ` · ⚠️ Tag/extra photos didn't save for ${photoFails} item${photoFails === 1 ? "" : "s"}.` : ""),
       });
       setDrafts([]);
+      void pruneDraftPhotos([]);
       setAwaitingKey((k) => k + 1);
     } catch (e) {
       setNotice({ ok: false, msg: (e as Error).message });
@@ -254,11 +400,24 @@ export default function IntakePage() {
         <label className="dropzone intake-add">
           <span className="icon" aria-hidden="true">📸</span>
           <strong>Take photo</strong>
-          <span>One photo per item — tap again for the next one</span>
+          <span>Full photo of a new item — add its tag + extra photo on the card</span>
           <input
             type="file"
             accept="image/*"
             capture="environment"
+            hidden
+            onChange={(e) => {
+              void addPhotos(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <label className="btn btn-ghost intake-gallery">
+          🖼️ New items from gallery
+          <input
+            type="file"
+            accept="image/*"
+            multiple
             hidden
             onChange={(e) => {
               void addPhotos(e.target.files);
@@ -273,13 +432,22 @@ export default function IntakePage() {
             const floor = floorFor(cost);
             return (
               <div className={`intake-card${d.selected ? " selected" : ""}`} key={d.key}>
-                <div className="intake-thumb">
-                  {d.thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={d.thumb} alt="" />
-                  ) : (
-                    <span>#{i + 1}</span>
-                  )}
+                <div className="intake-slots" aria-label={`Item ${i + 1} photos`}>
+                  <PhotoSlot slot="full" src={d.thumb} onFile={(f) => void setSlotPhoto(d, "full", f)} onView={() => viewDraft(d, "full")} />
+                  <PhotoSlot
+                    slot="tag"
+                    src={d.tag}
+                    onFile={(f) => void setSlotPhoto(d, "tag", f)}
+                    onView={() => viewDraft(d, "tag")}
+                    onRemove={() => removeSlotPhoto(d, "tag")}
+                  />
+                  <PhotoSlot
+                    slot="extra"
+                    src={d.extra}
+                    onFile={(f) => void setSlotPhoto(d, "extra", f)}
+                    onView={() => viewDraft(d, "extra")}
+                    onRemove={() => removeSlotPhoto(d, "extra")}
+                  />
                 </div>
                 <div className="intake-body">
                   {d.status === "reading" ? (
@@ -290,7 +458,7 @@ export default function IntakePage() {
                         className="intake-idline"
                         value={d.idLine}
                         placeholder="Brand + item + gender + color + size"
-                        onChange={(e) => patch(d.key, { idLine: e.target.value, status: "ready" })}
+                        onChange={(e) => patch(d.key, { idLine: e.target.value, status: "ready", idEdited: true })}
                       />
                       {d.status === "error" && <p className="note note-error">{d.error}</p>}
                       {d.idLine.includes("[SIZE]") && (
@@ -342,7 +510,10 @@ export default function IntakePage() {
                     <button
                       type="button"
                       className="link-danger"
-                      onClick={() => setDrafts((prev) => prev.filter((x) => x.key !== d.key))}
+                      onClick={() => {
+                        setDrafts((prev) => prev.filter((x) => x.key !== d.key));
+                        void saveDraftPhotos(d.key, {});
+                      }}
                     >
                       Delete
                     </button>
@@ -385,6 +556,8 @@ export default function IntakePage() {
       </section>
 
       <AwaitingList refreshKey={awaitingKey} />
+
+      {viewer && <PhotoViewer photos={viewer.photos} startIndex={viewer.index} onClose={() => setViewer(null)} />}
     </main>
   );
 }

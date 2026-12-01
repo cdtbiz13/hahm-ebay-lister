@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiPost } from "@/lib/api-client";
 import { floorFor, soldCompsUrl, terapeakUrl, type AwaitingItem } from "@/lib/intake-client";
-import { PhotoViewer } from "./PhotoViewer";
+import { IntakeItemViewer, intakePhotoCount } from "./IntakeItemViewer";
 
 const REASONS = ["Donated", "Damaged", "Kept"] as const;
 
@@ -111,6 +111,7 @@ export function AwaitingList({
               <p className="awaiting-idline">{it.idLine}</p>
               <p className="post-hint">
                 Cost {money(it.cost)} · Min {money(floorFor(it.cost))} · {it.datePurchased}
+                {intakePhotoCount(it) > 1 && <> · 📷 {intakePhotoCount(it)} photos</>}
               </p>
               <div className="intake-row intake-actions">
                 {onPick ? (
@@ -153,12 +154,7 @@ export function AwaitingList({
         ))}
       </div>
 
-      {viewing?.thumb && (
-        <PhotoViewer
-          photos={[{ src: viewing.thumb, label: `${viewing.tempId} · ${viewing.idLine}` }]}
-          onClose={() => setViewing(null)}
-        />
-      )}
+      {viewing && <IntakeItemViewer item={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
 }

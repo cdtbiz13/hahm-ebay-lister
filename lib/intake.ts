@@ -34,11 +34,21 @@ const INTAKE_HEADER = [
   "Updated",
   "Thumbnail",
   "Batch",
+  "Photos",
+  "Tag photo",
+  "Tag photo (cont.)",
+  "Extra photo",
 ];
 const TRACKER_FIRST_ROW = 5; // row 5 is the header; data starts below
 const MAX_TRACKER_ROW = 4931;
 // Google Sheets refuses cells over 50,000 characters.
 export const MAX_THUMB_CHARS = 48_000;
+// Tag photo is sharper, so it's split across two cells (M + N).
+export const MAX_TAG_CHARS = MAX_THUMB_CHARS * 2;
+// App Intake columns for the extra intake photos (Dec 2026):
+// L = which extras exist ("tag", "extra", "tag,extra"), M+N = tag photo,
+// O = extra photo. Full photo stays in J.
+const PHOTO_FLAGS_COL = 11;
 
 // Column L's dropdown: In Process (bought, not listed yet), Active (listed),
 // Sold, Donate. The top-of-sheet inventory totals count Active + In Process.
@@ -74,6 +84,8 @@ export interface IntakeItem {
   soldSearch: string;
   terapeakSearch: string;
   thumb: string;
+  hasTag?: boolean;
+  hasExtra?: boolean;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -132,7 +144,7 @@ async function trackerIds(): Promise<{ ids: string[]; lastUsedRow: number }> {
 
 async function intakeRows(): Promise<string[][]> {
   await ensureIntakeTab();
-  return getValues(a1(INTAKE_TAB, "A2:K2000"));
+  return getValues(a1(INTAKE_TAB, "A2:L2000"));
 }
 
 /** Find the tracker row holding this ID (temp ID or SKU). */
@@ -237,8 +249,46 @@ export async function listAwaiting(): Promise<IntakeItem[]> {
       soldSearch: r[5] ?? "",
       terapeakSearch: r[6] ?? "",
       thumb: r[9] ?? "",
+      hasTag: /\btag\b/.test(r[PHOTO_FLAGS_COL] ?? ""),
+      hasExtra: /\bextra\b/.test(r[PHOTO_FLAGS_COL] ?? ""),
     }))
     .reverse(); // newest first
+}
+
+// ── Extra intake photos (tag + extra) ────────────────────────────────────────
+
+async function intakeRowNumber(tempId: string): Promise<number> {
+  const rows = await intakeRows();
+  const idx = rows.findIndex((r) => (r[0] ?? "").trim() === tempId.trim());
+  if (idx === -1) throw new Error(`Intake item ${tempId} not found.`);
+  return idx + 2;
+}
+
+/** Save the tag and/or extra photo for an intake item (sent after the batch saves). */
+export async function saveIntakePhotos(
+  tempId: string,
+  photos: { tag?: string; extra?: string }
+): Promise<void> {
+  const tag = photos.tag && photos.tag.length <= MAX_TAG_CHARS ? photos.tag : "";
+  const extra = photos.extra && photos.extra.length <= MAX_THUMB_CHARS ? photos.extra : "";
+  if (!tag && !extra) return;
+  const row = await intakeRowNumber(tempId);
+  const flags = [tag && "tag", extra && "extra"].filter(Boolean).join(",");
+  await batchUpdateValues([
+    {
+      range: a1(INTAKE_TAB, `L${row}:O${row}`),
+      values: [[flags, tag.slice(0, MAX_THUMB_CHARS), tag.slice(MAX_THUMB_CHARS), extra]],
+    },
+  ]);
+}
+
+/** All photos for one intake item: full (J), tag (M+N), extra (O). */
+export async function getIntakePhotos(
+  tempId: string
+): Promise<{ full: string; tag: string; extra: string }> {
+  const row = await intakeRowNumber(tempId);
+  const [r = []] = await getValues(a1(INTAKE_TAB, `J${row}:O${row}`));
+  return { full: r[0] ?? "", tag: `${r[3] ?? ""}${r[4] ?? ""}`, extra: r[5] ?? "" };
 }
 
 async function closeIntakeRow(tempId: string, status: string): Promise<void> {
@@ -248,6 +298,7 @@ async function closeIntakeRow(tempId: string, status: string): Promise<void> {
   const row = idx + 2;
   await batchUpdateValues([
     { range: a1(INTAKE_TAB, `H${row}:J${row}`), values: [[status, new Date().toISOString(), ""]] },
+    { range: a1(INTAKE_TAB, `L${row}:O${row}`), values: [["", "", "", ""]] },
   ]);
 }
 

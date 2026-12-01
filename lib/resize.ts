@@ -50,6 +50,28 @@ export async function makeIntakeThumb(file: File, maxChars = 48_000): Promise<st
   }
 }
 
+// Tag close-up for intake: ~2½× sharper than the thumbnail so the tag stays
+// readable. Stored across two sheet cells, so it may use up to 96,000 chars.
+export async function makeTagPhoto(file: File, maxChars = 96_000): Promise<string> {
+  const bitmap = await loadBitmap(file);
+  try {
+    for (const [dim, q] of [
+      [720, 0.62],
+      [640, 0.58],
+      [560, 0.55],
+      [480, 0.5],
+      [400, 0.45],
+      [320, 0.4],
+    ] as const) {
+      const url = drawToJpeg(bitmap, dim, q);
+      if (url.length <= maxChars) return url;
+    }
+    return "";
+  } finally {
+    if ("close" in bitmap) bitmap.close();
+  }
+}
+
 function drawToJpeg(
   src: ImageBitmap | HTMLImageElement,
   maxDim: number,

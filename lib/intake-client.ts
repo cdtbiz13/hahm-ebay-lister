@@ -30,6 +30,11 @@ export interface IntakeDraft {
   shelfPrice: string; // what you typed (before tax unless "tax included")
   bundle?: { total: number; count: number };
   selected?: boolean;
+  // Optional extra photos (kept in IndexedDB on the device, not localStorage —
+  // they're too big). tag ≈ 640px, extra = thumbnail size.
+  tag?: string;
+  extra?: string;
+  idEdited?: boolean; // ID line typed by hand → a later tag photo won't overwrite it
 }
 
 export interface AwaitingItem {
@@ -41,6 +46,8 @@ export interface AwaitingItem {
   soldSearch: string;
   terapeakSearch: string;
   thumb: string;
+  hasTag?: boolean;
+  hasExtra?: boolean;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -164,7 +171,11 @@ export function loadBatch(): IntakeDraft[] {
 
 export function storeBatch(items: IntakeDraft[]): void {
   try {
-    window.localStorage.setItem(BATCH_KEY, JSON.stringify(items));
+    // Tag/extra photos live in IndexedDB (lib/photo-store.ts).
+    window.localStorage.setItem(
+      BATCH_KEY,
+      JSON.stringify(items, (k, v) => (k === "tag" || k === "extra" ? undefined : v))
+    );
   } catch {
     /* storage full or blocked — batch just won't survive a reload */
   }

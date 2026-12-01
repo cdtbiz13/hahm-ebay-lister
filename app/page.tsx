@@ -13,6 +13,7 @@ import { defaultScheduleAt } from "./ListingCard";
 import { AwaitingList } from "./AwaitingList";
 import { AppNav } from "./AppNav";
 import { PhotoViewer, type ViewerPhoto } from "./PhotoViewer";
+import { IntakeItemViewer } from "./IntakeItemViewer";
 import { fixSizeWord } from "@/lib/listing-checks";
 import type { AwaitingItem } from "@/lib/intake-client";
 import type {
@@ -167,6 +168,7 @@ export default function Home() {
   const [pickerSlot, setPickerSlot] = useState<number | null>(null);
   // Full-screen photo viewer (tap a photo to read its tag up close).
   const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; index: number } | null>(null);
+  const [intakeView, setIntakeView] = useState<AwaitingItem | null>(null);
 
   const attachIntake = (slot: number, item: AwaitingItem | undefined) => {
     setSlots((prev) =>
@@ -895,12 +897,7 @@ export default function Home() {
                           src={sl.intake.thumb}
                           alt=""
                           className="zoomable"
-                          onClick={() =>
-                            setViewer({
-                              photos: [{ src: sl.intake!.thumb!, label: `${sl.intake!.tempId} · intake photo` }],
-                              index: 0,
-                            })
-                          }
+                          onClick={() => setIntakeView(sl.intake!)}
                         />
                       )}
                       <div>
@@ -988,6 +985,7 @@ export default function Home() {
             {viewer && (
               <PhotoViewer photos={viewer.photos} startIndex={viewer.index} onClose={() => setViewer(null)} />
             )}
+            {intakeView && <IntakeItemViewer item={intakeView} onClose={() => setIntakeView(null)} />}
 
             {pickerSlot !== null && (
               <div className="picker-backdrop" role="dialog" aria-modal="true" onClick={() => setPickerSlot(null)}>
