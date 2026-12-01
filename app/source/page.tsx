@@ -167,6 +167,7 @@ export default function SourcePage() {
       <section className="panel">
         <h2 className="section-label">1 · What is it?</h2>
         <div className="source-top">
+          <div className="source-photo-col">
           <label className="dropzone source-photo">
             {found.thumb ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -188,6 +189,20 @@ export default function SourcePage() {
               }}
             />
           </label>
+          {/* Same flow from a photo already on the phone (no capture → gallery). */}
+          <label className="btn btn-ghost source-gallery">
+            🖼️ Choose from gallery
+            <input
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                void onPhoto(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          </div>
           <div className="intake-body">
             {reading && <p className="post-hint"><span className="spinner" aria-hidden="true" /> Reading photo…</p>}
             {found.idLine && <p className="awaiting-idline">{found.idLine}</p>}
