@@ -17,7 +17,8 @@ export function isAllowedModel(model: unknown): model is string {
     typeof model === "string" &&
     model.length > 0 &&
     model.length <= MAX_MODEL_ID_LEN &&
-    ALLOWED_MODEL_PATTERN.test(model)
+    ALLOWED_MODEL_PATTERN.test(model) &&
+    !isRetiredModel(model)
   );
 }
 
@@ -29,4 +30,13 @@ export function isAllowedModel(model: unknown): model is string {
 export function resolveModel(requested: unknown, fallback: string): string {
   const m = typeof requested === "string" ? requested.trim() : "";
   return isAllowedModel(m) ? m : fallback;
+}
+
+// Models Anthropic has retired (calls return 404). A browser may still have one
+// saved as its chosen model, so those fall back to the route's current default.
+// Claude Sonnet 4.5 (dated and undated IDs) retired Nov 30, 2026.
+const RETIRED_MODEL_PATTERN = /^claude-sonnet-4-5(-\d{8})?$/;
+
+export function isRetiredModel(model: string): boolean {
+  return RETIRED_MODEL_PATTERN.test(model);
 }
