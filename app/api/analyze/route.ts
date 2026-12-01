@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
-import { getClient, parseModelJson, AnthropicAuthError, anthropicAuthError } from "@/lib/anthropic";
+import { getClient, parseModelJson, AnthropicAuthError, anthropicAuthError, responseText } from "@/lib/anthropic";
 import { guardApiRequest, safeErrorResponse } from "@/lib/api-guard";
 import {
   PROFILE_ROUTER_PROMPT,
@@ -41,7 +41,7 @@ async function routeProfile(
   try {
     const resp = await client.messages.create({
       model: routerModel,
-      max_tokens: 300,
+      max_tokens: 1000,
       messages: [
         {
           role: "user",
@@ -64,9 +64,9 @@ async function routeProfile(
   }
 }
 
+// All text blocks joined (newer models may split a reply into several).
 function firstText(resp: Anthropic.Message): string {
-  const block = resp.content.find((b) => b.type === "text");
-  return block && block.type === "text" ? block.text.trim() : "";
+  return responseText(resp);
 }
 
 export async function POST(req: NextRequest) {

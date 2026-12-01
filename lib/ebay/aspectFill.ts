@@ -8,7 +8,7 @@
 //
 // Strictly best-effort: any failure leaves the aspects untouched.
 
-import { getClient, parseModelJson } from "@/lib/anthropic";
+import { getClient, parseModelReply } from "@/lib/anthropic";
 import type { ListingResult } from "@/lib/types";
 import type { AspectMeta } from "./taxonomy";
 import { clipAspectValue, matchAllowed } from "./aspects";
@@ -72,12 +72,10 @@ Return ONLY valid JSON mapping aspect name to value, e.g. {"Sleeve Length": "Lon
     const client = getClient();
     const resp = await client.messages.create({
       model: FILL_MODEL,
-      max_tokens: 1000,
+      max_tokens: 2000,
       messages: [{ role: "user", content: prompt }],
     });
-    const block = resp.content.find((b) => b.type === "text");
-    const text = block && block.type === "text" ? block.text : "";
-    const filled = parseModelJson<Record<string, unknown>>(text);
+    const filled = parseModelReply<Record<string, unknown>>(resp, "aspect-fill");
 
     const byLower = new Map(unfilled.map((a) => [a.name.toLowerCase(), a]));
     let added = 0;
