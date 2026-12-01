@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   const denied = guardApiRequest(req);
   if (denied) return denied;
 
-  let body: { items?: IntakeItemInput[] };
+  let body: { items?: IntakeItemInput[]; batchId?: string };
   try {
     body = await req.json();
   } catch {
@@ -37,8 +37,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const tempIds = await saveIntakeBatch(items);
-    return NextResponse.json({ ok: true, tempIds });
+    const batchId = typeof body.batchId === "string" ? body.batchId : "";
+    const { tempIds, alreadySaved } = await saveIntakeBatch(items, batchId);
+    return NextResponse.json({ ok: true, tempIds, alreadySaved });
   } catch (e) {
     return intakeError("intake/save", e);
   }

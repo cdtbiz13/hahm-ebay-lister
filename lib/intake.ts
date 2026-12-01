@@ -33,6 +33,7 @@ const INTAKE_HEADER = [
   "Status",
   "Updated",
   "Thumbnail",
+  "Batch",
 ];
 const TRACKER_FIRST_ROW = 5; // row 5 is the header; data starts below
 const MAX_TRACKER_ROW = 4931;
@@ -59,6 +60,10 @@ export interface IntakeItemInput {
   terapeakSearch?: string;
   thumb?: string; // data:image/jpeg;base64,...
 }
+
+// Same batch sent twice (e.g. the first save reached the tracker but the
+// phone never got the answer) → hand back the temp IDs it already got.
+const BATCH_COL = 10; // column K of App Intake
 
 export interface IntakeItem {
   tempId: string;
@@ -127,7 +132,7 @@ async function trackerIds(): Promise<{ ids: string[]; lastUsedRow: number }> {
 
 async function intakeRows(): Promise<string[][]> {
   await ensureIntakeTab();
-  return getValues(a1(INTAKE_TAB, "A2:J2000"));
+  return getValues(a1(INTAKE_TAB, "A2:K2000"));
 }
 
 /** Find the tracker row holding this ID (temp ID or SKU). */
@@ -145,9 +150,19 @@ async function findTrackerRow(id: string): Promise<number | null> {
  * Give each item the next temp ID for its purchase date (MMDD-NN), write its
  * tracker row, and add it to the intake list. Returns the temp IDs in order.
  */
-export async function saveIntakeBatch(items: IntakeItemInput[]): Promise<string[]> {
+export async function saveIntakeBatch(
+  items: IntakeItemInput[],
+  batchId = ""
+): Promise<{ tempIds: string[]; alreadySaved: boolean }> {
   const tab = trackerTab();
   const existingIntake = await intakeRows();
+  const batch = batchId.trim().slice(0, 80);
+  if (batch) {
+    const prior = existingIntake.filter((r) => (r[BATCH_COL] ?? "").trim() === batch);
+    if (prior.length > 0) {
+      return { tempIds: prior.map((r) => (r[0] ?? "").trim()), alreadySaved: true };
+    }
+  }
   const { ids: trackerIdList, lastUsedRow } = await trackerIds();
 
   // Highest NN already used per MMDD, across the tracker and the intake list
@@ -190,6 +205,7 @@ export async function saveIntakeBatch(items: IntakeItemInput[]): Promise<string[
       "awaiting",
       stamp,
       item.thumb && item.thumb.length <= MAX_THUMB_CHARS ? item.thumb : "",
+      batch,
     ]);
   });
 
@@ -198,12 +214,12 @@ export async function saveIntakeBatch(items: IntakeItemInput[]): Promise<string[
   const intakeStart = existingIntake.length + 2;
   await batchUpdateValues([
     {
-      range: a1(INTAKE_TAB, `A${intakeStart}:J${intakeStart + intakeValues.length - 1}`),
+      range: a1(INTAKE_TAB, `A${intakeStart}:K${intakeStart + intakeValues.length - 1}`),
       values: intakeValues,
     },
   ]);
   await batchUpdateValues(trackerWrites);
-  return tempIds;
+  return { tempIds, alreadySaved: false };
 }
 
 // ── List items awaiting photos ───────────────────────────────────────────────

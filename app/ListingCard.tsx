@@ -1,6 +1,9 @@
 "use client";
 
 import { CardPhotoOrder } from "./CardPhotoOrder";
+import { PhotoViewer } from "./PhotoViewer";
+import type { AwaitingItem } from "@/lib/intake-client";
+import { cardWarnings, offerCheck, rankIntakeMatches, titleUsesSizeWord } from "@/lib/listing-checks";
 import { useEffect, useMemo, useState } from "react";
 import { SIZE_REQUIRED_CATEGORIES } from "@/lib/categories";
 import {
@@ -97,6 +100,148 @@ interface ListingCardProps {
   onPublishAndPromote: (groupId: string) => void;
   onSchedule: (groupId: string) => void;
   onReorderPhoto?: (groupId: string, fromIndex: number, toIndex: number) => void;
+  // Unlisted intake items (already minus ones linked to other cards).
+  intakeItems?: AwaitingItem[];
+  intakeLoading?: boolean;
+  onRefreshIntake?: () => void;
+  onLinkIntake?: (item: AwaitingItem | null) => void;
+}
+
+const money2 = (n: number) => `$${n.toFixed(2)}`;
+
+/**
+ * Which intake item this listing is. Linked → shows it (change / unlink).
+ * Not linked → the best matches from what the AI read on the photos, plus a
+ * list of every other unlisted intake item.
+ */
+function IntakeLink({
+  group,
+  listing,
+  items,
+  loading,
+  onRefresh,
+  onLink,
+}: {
+  group: ItemGroup;
+  listing: ListingResult;
+  items: AwaitingItem[];
+  loading: boolean;
+  onRefresh?: () => void;
+  onLink: (item: AwaitingItem | null) => void;
+}) {
+  const [viewing, setViewing] = useState<AwaitingItem | null>(null);
+  const [changing, setChanging] = useState(false);
+  const matches = useMemo(() => rankIntakeMatches(listing, items), [listing, items]);
+  const linked = group.intakeTempId;
+
+  const thumb = (it: AwaitingItem) =>
+    it.thumb ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={it.thumb} alt="" className="zoomable" onClick={() => setViewing(it)} />
+    ) : (
+      <span className="intake-match-noimg">📦</span>
+    );
+
+  const others = items.filter((it) => !matches.some((m) => m.item.tempId === it.tempId));
+
+  return (
+    <div className="result-field intake-link">
+      <label>Intake item</label>
+      {linked && !changing ? (
+        <div className="intake-chip">
+          <div>
+            <strong>{linked}</strong> · {group.intakeHint}
+            <span className="post-hint">
+              {" "}
+              {group.intakeSize ? `Size ${group.intakeSize} · ` : ""}
+              {typeof group.intakeCost === "number" ? `Cost ${money2(group.intakeCost)}` : ""}
+            </span>
+          </div>
+          <button type="button" className="btn-ghost" onClick={() => setChanging(true)}>
+            Change
+          </button>
+          <button type="button" aria-label="Unlink intake item" onClick={() => onLink(null)}>
+            ✕
+          </button>
+        </div>
+      ) : (
+        <>
+          {matches.length > 0 ? (
+            <div className="intake-matches">
+              {matches.map((m, i) => (
+                <div className={`intake-match${i === 0 ? " best" : ""}`} key={m.item.tempId}>
+                  {thumb(m.item)}
+                  <div className="intake-match-body">
+                    <strong>{m.item.tempId}</strong>
+                    {i === 0 && <span className="intake-best-tag">Best match</span>}
+                    <span className="intake-match-line">{m.item.idLine}</span>
+                    <span className="post-hint">
+                      {m.item.size ? `Size ${m.item.size}${m.sizeMatch ? " ✓" : ""} · ` : ""}Cost {money2(m.item.cost)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      onLink(m.item);
+                      setChanging(false);
+                    }}
+                  >
+                    Use this
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="post-hint">
+              {loading
+                ? "Loading intake items…"
+                : items.length
+                  ? "No close match from intake. Pick one below if it's there."
+                  : "No unlisted intake items."}
+            </p>
+          )}
+          <div className="intake-link-row">
+            {others.length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  const it = items.find((x) => x.tempId === e.target.value);
+                  if (it) {
+                    onLink(it);
+                    setChanging(false);
+                  }
+                }}
+              >
+                <option value="">Other intake item… ({others.length})</option>
+                {others.map((it) => (
+                  <option key={it.tempId} value={it.tempId}>
+                    {it.tempId} · {it.idLine}
+                  </option>
+                ))}
+              </select>
+            )}
+            {onRefresh && (
+              <button type="button" className="btn-ghost" onClick={onRefresh} disabled={loading}>
+                ↻
+              </button>
+            )}
+            {changing && (
+              <button type="button" className="btn-ghost" onClick={() => setChanging(false)}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {viewing?.thumb && (
+        <PhotoViewer
+          photos={[{ src: viewing.thumb, label: `${viewing.tempId} · ${viewing.idLine}` }]}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </div>
+  );
 }
 
 export function ListingCard({
@@ -109,6 +254,10 @@ export function ListingCard({
   onPublishAndPromote,
   onSchedule,
   onReorderPhoto,
+  intakeItems = [],
+  intakeLoading = false,
+  onRefreshIntake,
+  onLinkIntake,
 }: ListingCardProps) {
   const [open, setOpen] = useState(true);
   const listing = group.listing;
@@ -130,6 +279,7 @@ export function ListingCard({
     const needsGender = /^(womens_|mens_)/.test(listing?.category ?? "");
     const notes: string[] = [];
     if (t.length && t.length < 70) notes.push("under 70 characters");
+    if (titleUsesSizeWord(t)) notes.push('use "Sz", not "Size"');
     if (needsGender && !genderEnd) notes.push("no gender word");
     else if (genderEnd > 50) notes.push(`gender ends at character ${genderEnd} (must be ≤ 50)`);
     return { genderEnd, notes };
@@ -144,6 +294,16 @@ export function ListingCard({
   // cut "doesn't fit" returns. Only a warning; posting is still allowed.
   const measurementsMissing =
     sizeRequired && !!listing?.description && !/MEASUREMENTS/i.test(listing.description);
+
+  // Intake size vs title/Size box, NWT vs condition, temp ID left on clothing.
+  const warnings = useMemo(
+    () =>
+      listing
+        ? cardWarnings({ listing, intakeSize: group.intakeSize, intakeTempId: group.intakeTempId, isClothing: sizeRequired })
+        : [],
+    [listing, group.intakeSize, group.intakeTempId, sizeRequired]
+  );
+  const posted = ["scheduled", "published", "draft-saved", "saving"].includes(group.postStatus ?? "");
 
   return (
     <article className={`listing-card status-${group.status}`}>
@@ -208,6 +368,25 @@ export function ListingCard({
                 onReorder={(from, to) => onReorderPhoto(group.id, from, to)}
               />
             )}
+          {onLinkIntake && !posted && (
+            <IntakeLink
+              group={group}
+              listing={listing}
+              items={intakeItems}
+              loading={intakeLoading}
+              onRefresh={onRefreshIntake}
+              onLink={onLinkIntake}
+            />
+          )}
+
+          {warnings.length > 0 && !posted && (
+            <div className="card-warnings" role="alert">
+              {warnings.map((w) => (
+                <p className="size-warning" key={w}>⚠️ {w}</p>
+              ))}
+            </div>
+          )}
+
           <div className="result-field">
             <label>
               Title
@@ -374,6 +553,7 @@ export function ListingCard({
             const cost = toNum(listing.cost);
             const floor = cost > 0 ? minimumPrice(cost) : NaN;
             const belowFloor = price > 0 && floor > 0 && price < floor;
+            const offer = offerCheck(price, cost);
             return (
               <div className="schedule-fields">
                 <div className="meta-row">
@@ -433,6 +613,12 @@ export function ListingCard({
                   <p className="size-warning" role="alert">
                     ⚠️ ${price.toFixed(2)} is below your minimum of ${floor.toFixed(2)} for a
                     ${cost.toFixed(2)} item.
+                  </p>
+                )}
+                {offer && (
+                  <p className="size-warning" role="alert">
+                    ⚠️ A 10% offer (${offer.offer.toFixed(2)}), which auto-accept takes, would be below your
+                    minimum of ${offer.floor.toFixed(2)}. Raise the price or pass.
                   </p>
                 )}
                 <div className="meta-row">

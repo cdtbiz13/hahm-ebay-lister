@@ -6,6 +6,7 @@ import {
   listingsToCsv,
   listingsToJson,
 } from "@/lib/export";
+import type { AwaitingItem } from "@/lib/intake-client";
 import type {
   ItemGroup,
   ListingResult,
@@ -22,6 +23,10 @@ interface ListingsViewProps {
   onPublishAndPromote: (groupId: string) => void;
   onSchedule: (groupId: string) => void;
   onReorderPhoto: (groupId: string, fromIndex: number, toIndex: number) => void;
+  intakeItems: AwaitingItem[];
+  intakeLoading: boolean;
+  onRefreshIntake: () => void;
+  onLinkIntake: (groupId: string, item: AwaitingItem | null) => void;
   onPostAll: () => void;
   onBack: () => void;
 }
@@ -36,6 +41,10 @@ export function ListingsView({
   onPublishAndPromote,
   onSchedule,
   onReorderPhoto,
+  intakeItems,
+  intakeLoading,
+  onRefreshIntake,
+  onLinkIntake,
   onPostAll,
   onBack,
 }: ListingsViewProps) {
@@ -145,6 +154,12 @@ export function ListingsView({
   onPublishAndPromote={onPublishAndPromote}
   onSchedule={onSchedule}
   onReorderPhoto={onReorderPhoto}
+  intakeItems={intakeItems.filter(
+    (it) => !groups.some((g) => g.id !== group.id && g.intakeTempId === it.tempId)
+  )}
+  intakeLoading={intakeLoading}
+  onRefreshIntake={onRefreshIntake}
+  onLinkIntake={(item) => onLinkIntake(group.id, item)}
 />
         ))}
       </div>
