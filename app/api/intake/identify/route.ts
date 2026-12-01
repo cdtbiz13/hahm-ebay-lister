@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const denied = guardApiRequest(req);
   if (denied) return denied;
 
-  let body: { image?: WireImage; model?: string };
+  let body: { image?: WireImage; tagImage?: WireImage; model?: string };
   try {
     body = await req.json();
   } catch {
@@ -29,10 +29,21 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // Optional second photo of the tag: brand, size and material come from it.
+    const tagBlock = toImageBlock(body.tagImage);
+    const content = tagBlock
+      ? [
+          { type: "text" as const, text: "Photo 1: the whole item." },
+          block,
+          { type: "text" as const, text: "Photo 2: close-up of its tag. Read brand, size and material from it." },
+          tagBlock,
+          { type: "text" as const, text: IDENTIFY_PROMPT },
+        ]
+      : [block, { type: "text" as const, text: IDENTIFY_PROMPT }];
     const resp = await getClient().messages.create({
       model: resolveModel(body.model, DEFAULT_MODEL),
       max_tokens: 400,
-      messages: [{ role: "user", content: [block, { type: "text", text: IDENTIFY_PROMPT }] }],
+      messages: [{ role: "user", content }],
     });
     const textBlock = resp.content.find((b) => b.type === "text");
     const raw = parseModelJson<IdentifyResult>(textBlock && textBlock.type === "text" ? textBlock.text : "");

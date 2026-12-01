@@ -1,7 +1,7 @@
 "use client";
 
 import { CardPhotoOrder } from "./CardPhotoOrder";
-import { PhotoViewer } from "./PhotoViewer";
+import { IntakeItemViewer, intakePhotoCount } from "./IntakeItemViewer";
 import type { AwaitingItem } from "@/lib/intake-client";
 import { cardWarnings, offerCheck, rankIntakeMatches, titleUsesSizeWord } from "@/lib/listing-checks";
 import { useEffect, useMemo, useState } from "react";
@@ -177,6 +177,7 @@ function IntakeLink({
                     <span className="intake-match-line">{m.item.idLine}</span>
                     <span className="post-hint">
                       {m.item.size ? `Size ${m.item.size}${m.sizeMatch ? " ✓" : ""} · ` : ""}Cost {money2(m.item.cost)}
+                      {intakePhotoCount(m.item) > 1 && ` · 📷 ${intakePhotoCount(m.item)} photos (tap to view)`}
                     </span>
                   </div>
                   <button
@@ -234,12 +235,7 @@ function IntakeLink({
           </div>
         </>
       )}
-      {viewing?.thumb && (
-        <PhotoViewer
-          photos={[{ src: viewing.thumb, label: `${viewing.tempId} · ${viewing.idLine}` }]}
-          onClose={() => setViewing(null)}
-        />
-      )}
+      {viewing && <IntakeItemViewer item={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
 }
