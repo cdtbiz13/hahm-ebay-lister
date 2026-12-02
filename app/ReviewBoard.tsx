@@ -93,7 +93,17 @@ function Thumb({
       onDragStart={drag?.onDragStart}
       onDragEnter={drag?.onDragEnter}
       onDragOver={drag?.draggable ? (e) => e.preventDefault() : undefined}
-      onDrop={drag?.onDrop}
+      onDrop={(e) => {
+        // A click that wiggled into a tiny drag and landed back on this same
+        // photo: open the viewer instead of doing nothing.
+        if (drag?.dragging) {
+          e.preventDefault();
+          setViewing(true);
+          drag?.onDragEnd?.();
+          return;
+        }
+        drag?.onDrop?.();
+      }}
       onDragEnd={drag?.onDragEnd}
     >
       <div className="board-thumb-img">

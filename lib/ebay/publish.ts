@@ -383,10 +383,11 @@ export function buildAspects(listing: ListingResult, catKey: string): Record<str
   }
 
   if (PANTS_CATEGORIES.has(catKey)) {
-    const m = String(listing.measurements || "").trim();
-    if (m && m.toLowerCase() !== "see listing photos for measurements") {
-      aspects.Inseam = [m.slice(0, 30)];
-    }
+    // Only the inseam number from the ruler measurements — never the whole
+    // measurements text (that made finalizeAspects drop Inseam when the text
+    // had no inseam, so eBay rejected the listing with "Inseam is missing").
+    const m = String(listing.measurements || "").match(/inseam[^0-9\n]{0,25}(\d+(?:\.\d+)?)/i);
+    if (m) aspects.Inseam = [`${m[1]} in`];
   }
 
   // Merge in the model-provided item specifics (skip blanks + section labels).
