@@ -57,7 +57,10 @@ export function CardPhotoOrder({
               onDragEnter={() => canMove && setOverIndex(i)}
               onDragOver={(e) => canMove && e.preventDefault()}
               onDrop={() => {
-                if (canMove && dragIndex !== null) onReorder!(dragIndex, i);
+                // A click that wiggled into a tiny drag lands back on the same
+                // photo — treat it as the click it was and open the viewer.
+                if (dragIndex === i) setViewIndex(i);
+                else if (canMove && dragIndex !== null) onReorder!(dragIndex, i);
                 reset();
               }}
               onDragEnd={reset}

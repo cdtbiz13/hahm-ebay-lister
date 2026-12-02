@@ -97,6 +97,25 @@ function measureFromListing(name: string, listing: ListingResult): string {
   return m ? m[1] : "";
 }
 
+// Inseam printed in a waist x length size ("38x32", "Sz 34 x 30") → "32".
+// That's the tag's own length, not a guess. Empty when there's no such size.
+function inseamFromSize(listing: ListingResult): string {
+  const specs = listing.item_specifics || {};
+  const sources = [listing.size, specs["Size"], specs["Size (Men's)"], specs["Size (Women's)"], listing.title];
+  for (const s of sources) {
+    const m = String(s || "").match(/\b(\d{2})\s*[xX×]\s*(\d{2})\b/);
+    if (m) return m[2];
+  }
+  return "";
+}
+
+// The seller-visible Inseam from the model's item specifics ("32", "32 in").
+function inseamFromSpecifics(listing: ListingResult): string {
+  const v = String(listing.item_specifics?.["Inseam"] || "");
+  const m = v.match(/(\d+(?:\.\d+)?)/);
+  return m ? m[1] : "";
+}
+
 // True for measurement specifics (never given a guessed default).
 export function isMeasureAspect(name: string): boolean {
   return Boolean(MEASURES[name.toLowerCase()]);
@@ -110,6 +129,14 @@ export function finalizeAspects(
 ): string[] {
   const notes: string[] = [];
   const metaBy = new Map(meta.map((m) => [m.name.toLowerCase(), m]));
+
+  // eBay requires Inseam on pants: if we have none yet, take it from the
+  // ruler measurements, the shown item specifics, or a 38x32-style size.
+  const inseamMeta = metaBy.get("inseam");
+  if (inseamMeta && !Object.keys(aspects).some((k) => k.toLowerCase() === "inseam")) {
+    const n = measureFromListing("inseam", listing) || inseamFromSpecifics(listing) || inseamFromSize(listing);
+    if (n) aspects[inseamMeta.name] = [`${n} in`];
+  }
 
   for (const key of Object.keys(aspects)) {
     const lk = key.toLowerCase();
@@ -134,6 +161,11 @@ export function finalizeAspects(
         if (!v) {
           const own = measureFromListing(lk, listing);
           v = own ? snapMeasure(lk, own, allowed) : null;
+        }
+        // Inseam still unreadable: the shown item specific, then a 38x32 size.
+        if (!v && lk === "inseam") {
+          const alt = inseamFromSpecifics(listing) || inseamFromSize(listing);
+          v = alt ? snapMeasure(lk, alt, allowed) : null;
         }
       }
       else if (allowed.length) v = snapToAllowed(value, allowed);
