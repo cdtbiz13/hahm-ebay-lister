@@ -2,6 +2,7 @@
 
 import { CardPhotoOrder } from "./CardPhotoOrder";
 import { IntakeItemViewer, intakePhotoCount } from "./IntakeItemViewer";
+import { PhotoViewer } from "./PhotoViewer";
 import type { AwaitingItem } from "@/lib/intake-client";
 import { cardWarnings, offerCheck, rankIntakeMatches, titleUsesSizeWord } from "@/lib/listing-checks";
 import { useEffect, useMemo, useState } from "react";
@@ -300,13 +301,33 @@ export function ListingCard({
     [listing, group.intakeSize, group.intakeTempId, sizeRequired]
   );
   const posted = ["scheduled", "published", "draft-saved", "saving"].includes(group.postStatus ?? "");
+  const [coverView, setCoverView] = useState(false);
+  const allPhotos = group.photoIds
+    .map((id) => photoById(id))
+    .filter((p): p is Photo => Boolean(p))
+    .map((p) => ({ src: p.previewUrl }));
 
   return (
     <article className={`listing-card status-${group.status}`}>
       <header className="listing-card-head" onClick={() => setOpen((o) => !o)}>
         {cover && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="listing-cover" src={cover.previewUrl} alt="" />
+          <img
+            className="listing-cover zoomable"
+            src={cover.previewUrl}
+            alt=""
+            title="Enlarge photos"
+            onClick={(e) => {
+              e.stopPropagation(); // don't open/close the card
+              setCoverView(true);
+            }}
+          />
+        )}
+        {coverView && allPhotos.length > 0 && (
+          // Clicks inside the viewer bubble through React to the header — stop them.
+          <span onClick={(e) => e.stopPropagation()}>
+            <PhotoViewer photos={allPhotos} onClose={() => setCoverView(false)} />
+          </span>
         )}
         <div className="listing-card-title">
           <strong>
@@ -355,15 +376,15 @@ export function ListingCard({
 
       {open && listing && group.status === "done" && (
         <div className="listing-card-body">
-          {onReorderPhoto &&
-            group.photoIds.length > 1 &&
-            !["scheduled", "published", "draft-saved", "saving"].includes(group.postStatus ?? "") && (
-              <CardPhotoOrder
-                photoIds={group.photoIds}
-                photoById={photoById}
-                onReorder={(from, to) => onReorderPhoto(group.id, from, to)}
-              />
-            )}
+          {group.photoIds.length > 0 && (
+            <CardPhotoOrder
+              photoIds={group.photoIds}
+              photoById={photoById}
+              onReorder={
+                onReorderPhoto && !posted ? (from, to) => onReorderPhoto(group.id, from, to) : undefined
+              }
+            />
+          )}
           {onLinkIntake && !posted && (
             <IntakeLink
               group={group}

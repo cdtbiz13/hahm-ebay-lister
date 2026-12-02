@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ItemGroup, Photo } from "@/lib/types";
+import { PhotoViewer } from "./PhotoViewer";
 
 interface ReviewBoardProps {
   groups: ItemGroup[];
@@ -72,8 +73,15 @@ function Thumb({
   onMovePhoto: ReviewBoardProps["onMovePhoto"];
   drag?: DragState;
 }) {
+  const [viewing, setViewing] = useState(false);
   const photo = photoById(photoId);
   if (!photo) return null;
+  // Viewer flips through the photo's whole group (just this one if unsorted).
+  const groupIds = groups.find((g) => g.id === groupId)?.photoIds ?? [photoId];
+  const viewPhotos = groupIds
+    .map((id) => photoById(id))
+    .filter((p): p is Photo => Boolean(p))
+    .map((p) => ({ src: p.previewUrl }));
   const cls = ["board-thumb"];
   if (drag?.draggable) cls.push("draggable");
   if (drag?.dragging) cls.push("dragging");
@@ -90,9 +98,22 @@ function Thumb({
     >
       <div className="board-thumb-img">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.previewUrl} alt="Item photo" />
+        <img
+          src={photo.previewUrl}
+          alt="Item photo"
+          className="zoomable"
+          draggable={false}
+          onClick={() => setViewing(true)}
+        />
         {drag?.isCover && <span className="thumb-cover-badge">Cover</span>}
       </div>
+      {viewing && (
+        <PhotoViewer
+          photos={viewPhotos}
+          startIndex={Math.max(0, groupIds.indexOf(photoId))}
+          onClose={() => setViewing(false)}
+        />
+      )}
       <MoveSelect
         photoId={photoId}
         currentGroupId={groupId}
