@@ -139,6 +139,50 @@ export function cardWarnings({ listing, intakeSize, isClothing }: CardWarningInp
   return out;
 }
 
+// ── Title SEO checks (Rule Set A) ────────────────────────────────────────────
+
+// Features buyers search for. If one shows in the item specifics or the
+// description but not in the title, the title is likely leaving searches out.
+const SEARCHED_FEATURES = [
+  "Double Knee", "Carpenter", "Ripstop", "Cargo", "Relaxed Fit", "Loose Fit", "Slim Fit",
+  "Skinny", "Bootcut", "Painter", "Bib", "Duck Canvas", "Sherpa Lined", "Fleece Lined",
+  "Insulated", "Quilted", "Waterproof", "Gore-Tex", "Selvedge", "Flex",
+];
+
+/** Letter+number tag codes like WP811, QP801BK, WR640 (not sizes like 30X32 or 2XL). */
+function styleCodesIn(text: string): string[] {
+  return (text.match(/\b[A-Z0-9-]{4,}\b/g) ?? []).filter((t) => {
+    const letters = (t.match(/[A-Z]/g) ?? []).length;
+    const digits = (t.match(/\d/g) ?? []).length;
+    return letters >= 2 && digits >= 2 && !/^\d+X\d+$/.test(t);
+  });
+}
+
+export function titleSeoWarnings(listing: ListingResult): string[] {
+  const out: string[] = [];
+  const title = listing.title ?? "";
+  if (!title) return out;
+
+  const codes = styleCodesIn(title.slice(0, 50));
+  if (codes.length) {
+    out.push(
+      `Style code ${codes.join(", ")} is in the first 50 characters. Move it to the end and put a searched word there instead.`
+    );
+  }
+
+  const source = `${Object.values(listing.item_specifics ?? {}).join(" ")} ${listing.description ?? ""}`.toLowerCase();
+  const titleLow = title.toLowerCase();
+  const missing = SEARCHED_FEATURES.filter((f) => {
+    const word = f.toLowerCase();
+    const re = new RegExp(`\\b${word.replace(/[-\s]/g, "[-\\s]?")}\\b`);
+    return re.test(source) && !re.test(titleLow);
+  }).slice(0, 2);
+  if (missing.length) {
+    out.push(`"${missing.join('", "')}" is in the listing but not the title. Buyers search for it, so add it.`);
+  }
+  return out;
+}
+
 /** The 10% offer rule: auto-accept at 90% of the price must stay at or above the minimum. */
 export function offerCheck(price: number, cost: number): { offer: number; floor: number } | null {
   if (!(price > 0) || !(cost > 0)) return null;

@@ -4,7 +4,7 @@ import { CardPhotoOrder } from "./CardPhotoOrder";
 import { IntakeItemViewer, intakePhotoCount } from "./IntakeItemViewer";
 import { PhotoViewer } from "./PhotoViewer";
 import type { AwaitingItem } from "@/lib/intake-client";
-import { cardWarnings, offerCheck, rankIntakeMatches, titleUsesSizeWord } from "@/lib/listing-checks";
+import { cardWarnings, offerCheck, rankIntakeMatches, titleSeoWarnings, titleUsesSizeWord } from "@/lib/listing-checks";
 import { useEffect, useMemo, useState } from "react";
 import { SIZE_REQUIRED_CATEGORIES } from "@/lib/categories";
 import {
@@ -296,7 +296,10 @@ export function ListingCard({
   const warnings = useMemo(
     () =>
       listing
-        ? cardWarnings({ listing, intakeSize: group.intakeSize, intakeTempId: group.intakeTempId, isClothing: sizeRequired })
+        ? [
+            ...cardWarnings({ listing, intakeSize: group.intakeSize, intakeTempId: group.intakeTempId, isClothing: sizeRequired }),
+            ...titleSeoWarnings(listing),
+          ]
         : [],
     [listing, group.intakeSize, group.intakeTempId, sizeRequired]
   );
