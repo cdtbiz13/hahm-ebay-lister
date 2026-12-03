@@ -1975,3 +1975,34 @@ textarea {
   font-size: 0.7rem;
   color: var(--color-ink-faint);
 }
+
+/* Intake card number (cards show newest first; # = photo order) */
+.intake-num {
+  flex: 1 1 100%;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-ink-faint);
+}
+
+/* Package weight as lb + oz */
+.weight-boxes {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.weight-boxes input {
+  width: 4.2rem;
+  min-width: 0;
+}
+
+.weight-boxes span {
+  font-size: 0.8rem;
+  color: var(--color-ink-faint);
+}
+
+.title-shorten {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+}
