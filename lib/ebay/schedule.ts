@@ -304,8 +304,8 @@ export async function scheduleListing(
     <ShippingPackageDetails>
       <MeasurementUnit>English</MeasurementUnit>
       <ShippingPackage>PackageThickEnvelope</ShippingPackage>
-      <WeightMajor unit="lbs">${Math.floor(pkg.weightOz / 16)}</WeightMajor>
-      <WeightMinor unit="oz">${Math.round(pkg.weightOz % 16)}</WeightMinor>
+      <WeightMajor unit="lbs">${Math.floor(Math.ceil(pkg.weightOz) / 16)}</WeightMajor>
+      <WeightMinor unit="oz">${Math.ceil(pkg.weightOz) % 16}</WeightMinor>
       <PackageLength unit="inches">${pkg.lengthIn}</PackageLength>
       <PackageWidth unit="inches">${pkg.widthIn}</PackageWidth>
       <PackageDepth unit="inches">${pkg.heightIn}</PackageDepth>

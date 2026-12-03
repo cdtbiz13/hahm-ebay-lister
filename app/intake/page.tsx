@@ -427,11 +427,17 @@ export default function IntakePage() {
         </label>
 
         <div className="intake-list">
-          {drafts.map((d, i) => {
+          {/* Newest on top. Drafts stay in photo order underneath (that's the
+              save order, so temp IDs still count up in the order shot). */}
+          {drafts
+            .map((d, i) => ({ d, i }))
+            .reverse()
+            .map(({ d, i }) => {
             const cost = costOf(d);
             const floor = floorFor(cost);
             return (
               <div className={`intake-card${d.selected ? " selected" : ""}`} key={d.key}>
+                <div className="intake-num">#{i + 1}</div>
                 <div className="intake-slots" aria-label={`Item ${i + 1} photos`}>
                   <PhotoSlot slot="full" src={d.thumb} onFile={(f) => void setSlotPhoto(d, "full", f)} onView={() => viewDraft(d, "full")} />
                   <PhotoSlot

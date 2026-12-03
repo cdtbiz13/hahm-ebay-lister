@@ -5,7 +5,8 @@ import { IntakeItemViewer, intakePhotoCount } from "./IntakeItemViewer";
 import { PhotoViewer } from "./PhotoViewer";
 import type { AwaitingItem } from "@/lib/intake-client";
 import { cardWarnings, offerCheck, rankIntakeMatches, titleSeoWarnings, titleUsesSizeWord } from "@/lib/listing-checks";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiPost } from "@/lib/api-client";
 import { SIZE_REQUIRED_CATEGORIES } from "@/lib/categories";
 import {
   PACKAGE_GROUP_LABELS,
@@ -305,6 +306,45 @@ export function ListingCard({
   );
   const posted = ["scheduled", "published", "draft-saved", "saving"].includes(group.postStatus ?? "");
   const [coverView, setCoverView] = useState(false);
+
+  // ── Titles over 80: shorten automatically once, or on ✂️ Shorten ──
+  const [shortening, setShortening] = useState(false);
+  const [shortenNote, setShortenNote] = useState<{ ok: boolean; msg: string } | null>(null);
+  const autoShortenTried = useRef(false);
+  const shortenTitle = async (auto: boolean) => {
+    if (!listing || shortening) return;
+    const before = listing.title ?? "";
+    setShortening(true);
+    setShortenNote(null);
+    try {
+      const facts: Record<string, string> = { ...(listing.item_specifics ?? {}) };
+      if (listing.brand) facts.Brand = String(listing.brand);
+      if (listing.size) facts.Size = String(listing.size);
+      const res = await apiPost("/api/title/shorten", { title: before, facts });
+      const d = (await res.json()) as { ok?: boolean; title?: string; error?: string };
+      if (d.title && d.title !== before && d.title.length < before.length) {
+        onEdit(group.id, { title: d.title });
+      }
+      setShortenNote(
+        d.ok
+          ? { ok: true, msg: `✂️ Title was ${before.length} characters, ${auto ? "shortened automatically" : "shortened"}. Check it reads right.` }
+          : { ok: false, msg: d.error || "Couldn't shorten it. Edit it by hand." }
+      );
+    } catch {
+      setShortenNote({ ok: false, msg: "Couldn't reach the shortener. Edit it by hand or try ✂️ again." });
+    } finally {
+      setShortening(false);
+    }
+  };
+  // Auto: once, when the written listing first shows up — never while you're
+  // typing in the title box (that's what ✂️ Shorten is for).
+  const hasListing = Boolean(listing);
+  useEffect(() => {
+    if (autoShortenTried.current || !listing) return;
+    autoShortenTried.current = true;
+    if (!posted && (listing.title ?? "").length > TITLE_LIMIT) void shortenTitle(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasListing]);
   const allPhotos = group.photoIds
     .map((id) => photoById(id))
     .filter((p): p is Photo => Boolean(p))
@@ -422,6 +462,19 @@ export function ListingCard({
                   {" "}⚠️ {titleLen - TITLE_LIMIT} over — shorten it before scheduling or posting
                 </span>
               )}
+              {titleLen > TITLE_LIMIT && !posted && (
+                <button
+                  type="button"
+                  className="btn-ghost title-shorten"
+                  disabled={shortening}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void shortenTitle(false);
+                  }}
+                >
+                  {shortening ? "Shortening…" : "✂️ Shorten"}
+                </button>
+              )}
             </label>
             <input
               type="text"
@@ -429,6 +482,11 @@ export function ListingCard({
               value={listing.title}
               onChange={(e) => onEdit(group.id, { title: e.target.value })}
             />
+            {shortenNote && (
+              <p className={shortenNote.ok ? "post-hint" : "size-warning"} role="status">
+                {shortenNote.msg}
+              </p>
+            )}
             <div className="copy-row">
               <CopyButton text={listing.title} label="title" />
             </div>
@@ -657,8 +715,49 @@ export function ListingCard({
                     </select>
                   </div>
                   {pkgGroup === "custom" &&
+                    (() => {
+                      // Weight as lb + oz. Stored as total ounces (what eBay gets).
+                      const totalRaw = listing.package_weight_oz;
+                      const total = toNum(totalRaw);
+                      const hasWeight = totalRaw !== undefined && totalRaw !== "";
+                      const lb = hasWeight ? Math.floor(total / 16) : "";
+                      const oz = hasWeight ? Math.round((total - Math.floor(total / 16) * 16) * 10) / 10 : "";
+                      const setWeight = (nextLb: number, nextOz: number) => {
+                        const t = Math.max(0, nextLb) * 16 + Math.max(0, nextOz);
+                        onEdit(group.id, { package_weight_oz: t > 0 ? t : "" });
+                      };
+                      const parse = (v: string) => (v === "" ? 0 : Number(v) || 0);
+                      return (
+                        <div className={`stat editable weight-lboz${total > 0 ? "" : " needs-attention"}`}>
+                          <label className="k" htmlFor={`wlb-${group.id}`}>Weight</label>
+                          <div className="weight-boxes">
+                            <input
+                              id={`wlb-${group.id}`}
+                              type="number"
+                              min="0"
+                              step="1"
+                              inputMode="numeric"
+                              aria-label="Pounds"
+                              value={lb}
+                              onChange={(e) => setWeight(parse(e.target.value), typeof oz === "number" ? oz : 0)}
+                            />
+                            <span>lb</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.1"
+                              inputMode="decimal"
+                              aria-label="Ounces"
+                              value={oz}
+                              onChange={(e) => setWeight(typeof lb === "number" ? lb : 0, parse(e.target.value))}
+                            />
+                            <span>oz</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  {pkgGroup === "custom" &&
                     ([
-                      ["package_weight_oz", "Weight (oz)"],
                       ["package_length_in", "Length (in)"],
                       ["package_width_in", "Width (in)"],
                       ["package_height_in", "Height (in)"],
