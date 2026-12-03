@@ -15,7 +15,8 @@ import type { AnalyzeRequestBody, ListingResult } from "@/lib/types";
 // Analysis can take 20-40s for a multi-photo item. Give it room.
 export const maxDuration = 60;
 
-const ANALYSIS_MODEL = "claude-opus-4-8";
+// Sonnet 5.5 since Dec 3, 2026 (≈60% cheaper than Opus 4.8); Opus stays in the menu.
+const ANALYSIS_MODEL = "claude-sonnet-5-5";
 const ROUTER_MODEL = "claude-sonnet-5-5";
 const MAX_IMAGES = 12;
 
