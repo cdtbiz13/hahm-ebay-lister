@@ -1,7 +1,9 @@
 "use client";
 
 const SORT_KEY     = "listing-writer:sort-model";
-const ANALYSIS_KEY = "listing-writer:analysis-model";
+// v2 (Dec 3, 2026): default moved to Sonnet 5.5 — a new key drops old saved
+// Opus picks so every device starts on the new default.
+const ANALYSIS_KEY = "listing-writer:analysis-model:v2";
 
 export function getSortModel(): string | null {
   try {

@@ -9,15 +9,15 @@ const ANALYSIS_EXCLUDED = /^claude-haiku/;
 
 const DESCRIPTIONS: Record<string, string> = {
   "claude-fable-5":    "Most capable model — best for rare or complex items. Premium pricing.",
-  "claude-opus-4-8":   "Excellent quality. Recommended for detailed listing generation.",
+  "claude-opus-4-8":   "Top quality, about 2.5× the cost. Use for tricky or high-value items.",
   "claude-opus-4-7":   "High quality with strong reasoning. Good all-around choice.",
   "claude-opus-4-6":   "Solid quality and great value.",
-  "claude-sonnet-5-5": "Fast and capable. Great for sorting; works well for most listings.",
+  "claude-sonnet-5-5": "Fast and capable. Default for sorting and listings.",
   "claude-haiku-4-5":  "Fastest and most affordable. Best for photo sorting only.",
 };
 
 const SORT_DEFAULT     = "claude-sonnet-5-5";
-const ANALYSIS_DEFAULT = "claude-opus-4-8";
+const ANALYSIS_DEFAULT = "claude-sonnet-5-5";
 
 export interface ModelOption {
   id: string;
@@ -39,8 +39,8 @@ const FALLBACK: ModelsPayload = {
     { id: "claude-haiku-4-5",  displayName: "Claude Haiku 4.5",  description: DESCRIPTIONS["claude-haiku-4-5"],  isDefault: false },
   ],
   analysisModels: [
-    { id: "claude-opus-4-8",   displayName: "Claude Opus 4.8",   description: DESCRIPTIONS["claude-opus-4-8"],   isDefault: true  },
-    { id: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5", description: DESCRIPTIONS["claude-sonnet-5-5"], isDefault: false },
+    { id: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5", description: DESCRIPTIONS["claude-sonnet-5-5"], isDefault: true  },
+    { id: "claude-opus-4-8",   displayName: "Claude Opus 4.8",   description: DESCRIPTIONS["claude-opus-4-8"],   isDefault: false },
   ],
 };
 
