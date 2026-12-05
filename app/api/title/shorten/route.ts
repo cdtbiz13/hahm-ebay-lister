@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getClient, parseModelReply, anthropicAuthError } from "@/lib/anthropic";
 import { guardApiRequest, safeErrorResponse } from "@/lib/api-guard";
 
+export const maxDuration = 120;
+
 // Rewrites an eBay title that's over 80 characters, under the seller's Rule
 // Set A. The model can't count characters reliably, so the length is checked
 // here and the model gets up to three tries with the real count fed back.

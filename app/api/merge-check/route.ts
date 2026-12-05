@@ -9,7 +9,7 @@ import type { WireImage } from "@/lib/images";
 // per request, so an item photographed across a boundary is split into two
 // groups. The client sends the first photo of each candidate pair here.
 
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
   const denied = guardApiRequest(req);

@@ -13,7 +13,7 @@ import { normalizePrice } from "@/lib/pricing";
 import type { AnalyzeRequestBody, ListingResult } from "@/lib/types";
 
 // Analysis can take 20-40s for a multi-photo item. Give it room.
-export const maxDuration = 60;
+export const maxDuration = 300; // Hobby max; Sonnet 5.5 can take over a minute on some listings
 
 // Sonnet 5.5 since Dec 3, 2026 (≈60% cheaper than Opus 4.8); Opus stays in the menu.
 const ANALYSIS_MODEL = "claude-sonnet-5-5";

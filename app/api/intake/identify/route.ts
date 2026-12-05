@@ -5,7 +5,7 @@ import { toImageBlock, type WireImage } from "@/lib/images";
 import { resolveModel } from "@/lib/models";
 import { IDENTIFY_PROMPT, type IdentifyResult } from "@/lib/intake-prompt";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 // A quick ID, not a full listing — the faster model is plenty.
 const DEFAULT_MODEL = "claude-sonnet-5-5";
