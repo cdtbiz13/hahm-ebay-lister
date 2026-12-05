@@ -6,7 +6,7 @@ import { isAllowedModel } from "@/lib/models";
 import type { WireImage } from "@/lib/images";
 
 // Sorting makes several model calls across grouping/verify/merge stages.
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const MAX_PHOTOS = 120;
 
