@@ -2006,3 +2006,14 @@ textarea {
   padding: 0.1rem 0.5rem;
   font-size: 0.8rem;
 }
+
+/* Listing card: one column that never grows wider than the card, so a long
+   photo row scrolls inside itself instead of pushing fields off-screen. */
+.result-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.result-grid > *,
+.result-field {
+  min-width: 0;
+}

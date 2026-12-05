@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiPost } from "@/lib/api-client";
 import { getAnalysisModel, getSortModel } from "@/lib/model-preferences";
-import { resizeImage } from "@/lib/resize";
+import { resizeImage, fitImagesForAi } from "@/lib/resize";
 import { buildSku } from "@/lib/sku";
 import { EbayConnect } from "./EbayConnect";
 import { ModelSelector } from "./ModelSelector";
@@ -66,7 +66,7 @@ async function readJson(res: Response): Promise<any> {
   } catch {
     if (res.status === 413) {
       throw new Error(
-        "That was too much photo data to send at once. Try sorting fewer photos per batch."
+        "Photos too large to send at once (over the size limit). Try fewer or simpler photos on this item."
       );
     }
     throw new Error(
@@ -478,7 +478,7 @@ export default function Home() {
       // Snapshot this group's photos from the latest state (no stale closure).
       const group = groupsRef.current.find((g) => g.id === groupId);
       if (!group) return;
-      const imgs = group.photoIds
+      const allImgs = group.photoIds
         .map((id) => photoMap.get(id))
         .filter((p): p is Photo => Boolean(p))
         .map((p) => ({ mediaType: p.mediaType, data: p.data }));
@@ -488,6 +488,8 @@ export default function Home() {
         )
       );
       try {
+        // First 12 photos, shrunk if needed to stay under the request size limit.
+        const imgs = await fitImagesForAi(allImgs);
         const res = await apiPost("/api/analyze", {
           profile: "auto",
           images: imgs,

@@ -104,6 +104,7 @@ export interface ItemGroup {
   photoIds: string[];
   listing?: ListingResult;
   status: ItemStatus;
+  error?: string; // why writing the listing failed (shown on the card)
 
   // eBay draft state
   postStatus?: PostStatus;

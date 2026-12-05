@@ -72,6 +72,51 @@ export async function makeTagPhoto(file: File, maxChars = 96_000): Promise<strin
   }
 }
 
+// ── Keep the listing-writer request under Vercel's ~4.5 MB body limit ───────
+// Claude reads at most 12 photos; heavy close-ups (fleece, logos, tags) at
+// 1024px/0.82 can add up to 5–6 MB. When the base64 total is over budget the
+// copies sent to Claude are re-encoded smaller. eBay still gets the originals.
+export const AI_MAX_IMAGES = 12;
+const AI_BUDGET_CHARS = 3_400_000;
+
+function loadDataUrl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not read a photo."));
+    img.src = url;
+  });
+}
+
+export async function fitImagesForAi<T extends { mediaType: string; data: string }>(
+  imgs: T[]
+): Promise<{ mediaType: string; data: string }[]> {
+  const first = imgs.slice(0, AI_MAX_IMAGES).map((i) => ({ mediaType: i.mediaType, data: i.data }));
+  const total = (list: { data: string }[]) => list.reduce((n, i) => n + i.data.length, 0);
+  if (total(first) <= AI_BUDGET_CHARS) return first;
+  for (const [dim, q] of [
+    [896, 0.7],
+    [768, 0.62],
+    [640, 0.55],
+    [512, 0.5],
+  ] as const) {
+    const out: { mediaType: string; data: string }[] = [];
+    for (const i of first) {
+      try {
+        const img = await loadDataUrl(`data:${i.mediaType};base64,${i.data}`);
+        out.push({ mediaType: "image/jpeg", data: drawToJpeg(img, dim, q).split(",")[1] });
+      } catch {
+        out.push(i);
+      }
+    }
+    if (total(out) <= AI_BUDGET_CHARS) return out;
+  }
+  // Still heavy: drop photos from the end until it fits (cover + tags come first).
+  const out = [...first];
+  while (out.length > 4 && total(out) > AI_BUDGET_CHARS) out.pop();
+  return out;
+}
+
 function drawToJpeg(
   src: ImageBitmap | HTMLImageElement,
   maxDim: number,

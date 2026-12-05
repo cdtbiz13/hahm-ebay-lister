@@ -393,7 +393,7 @@ export function ListingCard({
               ))}
             {group.status === "error" && (
               <span style={{ color: "var(--color-danger)" }}>
-                ⚠️ {group.postError || "Failed"}
+                ⚠️ {group.postError || group.error || "Failed"}
               </span>
             )}
             {group.status === "idle" && "Waiting…"}
