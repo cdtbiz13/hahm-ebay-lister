@@ -15,11 +15,38 @@ import {
 } from "@/lib/package";
 import type { ItemGroup, ListingResult, PackageGroup, Photo } from "@/lib/types";
 
-// Default go-live time for scheduling: 7 days out, on the hour.
+// Default go-live time for scheduling: 12:01 AM Central on the date 7 days
+// from today (Central), whatever time zone the device is in. DST-safe.
+const SCHEDULE_TZ = "America/Chicago";
+
+function tzParts(d: Date): { y: number; m: number; day: number; h: number; min: number } {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: SCHEDULE_TZ,
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      hourCycle: "h23",
+    })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value])
+  );
+  return { y: +p.year, m: +p.month, day: +p.day, h: +p.hour, min: +p.minute };
+}
+
 export function defaultScheduleAt(): string {
-  const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  d.setMinutes(0, 0, 0);
-  return d.toISOString();
+  const today = tzParts(new Date(Date.now()));
+  // Wall-clock target: (today + 7 days) 00:01 in Central.
+  const wall = Date.UTC(today.y, today.m - 1, today.day + 7, 0, 1);
+  // Central's offset at that moment (CDT -5h / CST -6h): guess, then correct.
+  let guess = wall + 6 * 3600_000;
+  for (let i = 0; i < 2; i++) {
+    const p = tzParts(new Date(guess));
+    guess += wall - Date.UTC(p.y, p.m - 1, p.day, p.h, p.min);
+  }
+  return new Date(guess).toISOString();
 }
 
 // ISO ↔ <input type="datetime-local"> (which works in local time).
