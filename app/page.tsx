@@ -114,6 +114,27 @@ export default function Home() {
   }, [photos]);
   const photoById = useCallback((id: string) => photoMap.get(id), [photoMap]);
 
+  // "eBay only" photos: still posted to eBay, but not sent to Claude when
+  // writing the listing (keeps heavy items under the size limit).
+  const [aiSkip, setAiSkip] = useState<Set<string>>(() => new Set());
+  const aiSkipRef = useRef(aiSkip);
+  aiSkipRef.current = aiSkip;
+  const toggleAiSkip = useCallback(
+    (photoId: string, groupPhotoIds: string[]) =>
+      setAiSkip((prev) => {
+        const next = new Set(prev);
+        if (next.has(photoId)) next.delete(photoId);
+        else {
+          // Keep at least one photo for Claude to read.
+          const stillOn = groupPhotoIds.filter((id) => id !== photoId && !next.has(id));
+          if (stillOn.length === 0) return prev;
+          next.add(photoId);
+        }
+        return next;
+      }),
+    []
+  );
+
   // Latest groups, readable inside async workers without stale closures.
   const groupsRef = useRef(groups);
   useEffect(() => {
@@ -479,6 +500,7 @@ export default function Home() {
       const group = groupsRef.current.find((g) => g.id === groupId);
       if (!group) return;
       const allImgs = group.photoIds
+        .filter((id) => !aiSkipRef.current.has(id))
         .map((id) => photoMap.get(id))
         .filter((p): p is Photo => Boolean(p))
         .map((p) => ({ mediaType: p.mediaType, data: p.data }));
@@ -924,7 +946,7 @@ export default function Home() {
                         const p = photoMap.get(id);
                         if (!p) return null;
                         return (
-                          <div className="thumb" key={id}>
+                          <div className={`thumb${aiSkip.has(id) ? " ai-off" : ""}`} key={id}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={p.previewUrl}
@@ -941,6 +963,15 @@ export default function Home() {
                               }
                             />
                             {n === 0 && <span className="cover-tag">COVER</span>}
+                            <button
+                              type="button"
+                              className={`thumb-ai${aiSkip.has(id) ? " off" : ""}`}
+                              aria-label={aiSkip.has(id) ? "Let Claude read this photo" : "eBay only: Claude won't read this photo"}
+                              title={aiSkip.has(id) ? "eBay only (tap to let Claude read it)" : "Tap: eBay only, Claude won't read it"}
+                              onClick={() => toggleAiSkip(id, sl.photoIds)}
+                            >
+                              {aiSkip.has(id) ? "🚫" : "👁"}
+                            </button>
                             <button type="button" aria-label="Remove photo" onClick={() => removePhoto(id)}>
                               ✕
                             </button>
@@ -1182,6 +1213,8 @@ export default function Home() {
           onPublishAndPromote={publishAndPromoteGroup}
           onSchedule={scheduleGroup}
           onReorderPhoto={reorderPhoto}
+          aiSkip={aiSkip}
+          onToggleAiSkip={toggleAiSkip}
           intakeItems={intakeItems}
           intakeLoading={intakeLoading}
           onRefreshIntake={() => void loadIntakeItems()}

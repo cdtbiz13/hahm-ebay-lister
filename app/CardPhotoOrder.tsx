@@ -15,10 +15,14 @@ export function CardPhotoOrder({
   photoIds,
   photoById,
   onReorder,
+  aiSkip,
+  onToggleAiSkip,
 }: {
   photoIds: string[];
   photoById: (id: string) => Photo | undefined;
   onReorder?: (fromIndex: number, toIndex: number) => void;
+  aiSkip?: Set<string>;
+  onToggleAiSkip?: (photoId: string) => void;
 }) {
   const canMove = !!onReorder && photoIds.length > 1;
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -44,6 +48,7 @@ export function CardPhotoOrder({
           const cls = ["card-photo"];
           if (dragIndex === i) cls.push("dragging");
           if (overIndex === i && dragIndex !== null && dragIndex !== i) cls.push("drop-target");
+          if (aiSkip?.has(id)) cls.push("ai-off");
           return (
             <figure
               key={id}
@@ -79,6 +84,21 @@ export function CardPhotoOrder({
                 ) : (
                   <span className="card-photo-num">{i + 1}</span>
                 )}
+                {onToggleAiSkip && (
+                  <button
+                    type="button"
+                    className={`card-photo-ai${aiSkip?.has(id) ? " off" : ""}`}
+                    aria-label={aiSkip?.has(id) ? "Let Claude read this photo" : "eBay only: Claude won't read this photo"}
+                    title={aiSkip?.has(id) ? "eBay only (tap to let Claude read it)" : "Tap: eBay only, Claude won't read it"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleAiSkip(id);
+                    }}
+                  >
+                    {aiSkip?.has(id) ? "🚫" : "👁"}
+                  </button>
+                )}
+                {aiSkip?.has(id) && <span className="card-photo-ebayonly">eBay only</span>}
               </div>
               {canMove && (
               <div className="card-photo-moves">
