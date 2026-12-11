@@ -2017,3 +2017,63 @@ textarea {
 .result-field {
   min-width: 0;
 }
+
+/* "eBay only" photos: posted to eBay, not read by Claude */
+.card-photo-img,
+.thumb {
+  position: relative;
+}
+
+.card-photo-ai,
+.thumb-ai {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 26px;
+  cursor: pointer;
+}
+
+.thumb .thumb-ai {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+}
+
+.thumb .thumb-ai.off {
+  background: var(--color-danger, #b3261e);
+}
+
+.card-photo-ai.off,
+.thumb-ai.off {
+  background: var(--color-danger, #b3261e);
+}
+
+.card-photo.ai-off img,
+.thumb.ai-off img {
+  opacity: 0.4;
+  filter: grayscale(0.6);
+}
+
+.card-photo-ebayonly {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 600;
+}

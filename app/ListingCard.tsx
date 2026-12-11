@@ -129,6 +129,9 @@ interface ListingCardProps {
   onPublishAndPromote: (groupId: string) => void;
   onSchedule: (groupId: string) => void;
   onReorderPhoto?: (groupId: string, fromIndex: number, toIndex: number) => void;
+  // "eBay only" photos (Claude doesn't read them; they still post).
+  aiSkip?: Set<string>;
+  onToggleAiSkip?: (photoId: string) => void;
   // Unlisted intake items (already minus ones linked to other cards).
   intakeItems?: AwaitingItem[];
   intakeLoading?: boolean;
@@ -279,6 +282,8 @@ export function ListingCard({
   onPublishAndPromote,
   onSchedule,
   onReorderPhoto,
+  aiSkip,
+  onToggleAiSkip,
   intakeItems = [],
   intakeLoading = false,
   onRefreshIntake,
@@ -444,6 +449,21 @@ export function ListingCard({
         )}
       </header>
 
+      {group.status === "error" && group.photoIds.length > 0 && (
+        <div className="listing-card-body">
+          <p className="post-hint">
+            Too many photos? Tap 👁 on extras to make them <strong>eBay only</strong> (Claude won&apos;t read them,
+            they still post), then ↻ Retry. Keep the front, tag, ruler and flaw shots on.
+          </p>
+          <CardPhotoOrder
+            photoIds={group.photoIds}
+            photoById={photoById}
+            aiSkip={aiSkip}
+            onToggleAiSkip={onToggleAiSkip}
+          />
+        </div>
+      )}
+
       {open && listing && group.status === "done" && (
         <div className="listing-card-body">
           {group.photoIds.length > 0 && (
@@ -453,6 +473,8 @@ export function ListingCard({
               onReorder={
                 onReorderPhoto && !posted ? (from, to) => onReorderPhoto(group.id, from, to) : undefined
               }
+              aiSkip={aiSkip}
+              onToggleAiSkip={!posted ? onToggleAiSkip : undefined}
             />
           )}
           {onLinkIntake && !posted && (

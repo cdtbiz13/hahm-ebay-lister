@@ -23,6 +23,8 @@ interface ListingsViewProps {
   onPublishAndPromote: (groupId: string) => void;
   onSchedule: (groupId: string) => void;
   onReorderPhoto: (groupId: string, fromIndex: number, toIndex: number) => void;
+  aiSkip: Set<string>;
+  onToggleAiSkip: (photoId: string, groupPhotoIds: string[]) => void;
   intakeItems: AwaitingItem[];
   intakeLoading: boolean;
   onRefreshIntake: () => void;
@@ -41,6 +43,8 @@ export function ListingsView({
   onPublishAndPromote,
   onSchedule,
   onReorderPhoto,
+  aiSkip,
+  onToggleAiSkip,
   intakeItems,
   intakeLoading,
   onRefreshIntake,
@@ -154,6 +158,8 @@ export function ListingsView({
   onPublishAndPromote={onPublishAndPromote}
   onSchedule={onSchedule}
   onReorderPhoto={onReorderPhoto}
+  aiSkip={aiSkip}
+  onToggleAiSkip={(photoId) => onToggleAiSkip(photoId, group.photoIds)}
   intakeItems={intakeItems.filter(
     (it) => !groups.some((g) => g.id !== group.id && g.intakeTempId === it.tempId)
   )}
